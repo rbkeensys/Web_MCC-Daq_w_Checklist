@@ -14,7 +14,7 @@ Complete rewrite to handle actual expr_engine.py AST node types:
 - NUMBER, PLUS, MINUS, MULT, DIV, MOD, POWER
 """
 
-__version__ = "3.8.4"  # STATIC_ASSIGN init-once detection accepts scientific-notation literals (NUMBER emits str(float): <1e-4 constants like feedLPerStep 8.97e-8 printed as "8.96861e-08", failed the constant regex, compiled as an EVERY-TICK re-stamp, and live tuning of the var could never stick). Prev 3.8.3: portable EXPORT macro in generated C++ (_WIN32 declspec / else gcc visibility) for the Raspberry Pi port
+__version__ = "3.9.0"  # BRUSH: brushed DC drive refs -- "BRUSH:Name.SPEED" = pct / .ENABLE / .STOP emit vfd_out[] writes and "BRUSH:Name".CURRENT etc. emit vfd_in[] reads, both tagged manager='brushed' in the metadata (same arrays as VFD/STEP, no DLL signature change) (russ 11/30, Sabertooth 2x32). Prev 3.8.4: STATIC_ASSIGN init-once detection accepts scientific-notation literals (NUMBER emits str(float): <1e-4 constants like feedLPerStep 8.97e-8 printed as "8.96861e-08", failed the constant regex, compiled as an EVERY-TICK re-stamp, and live tuning of the var could never stick). Prev 3.8.3: portable EXPORT macro in generated C++ (_WIN32 declspec / else gcc visibility) for the Raspberry Pi port
 __updated__ = "2026-06-30"  # 3.8.0: PID reads WORK in the DLL -- pid_map filled from pid.json (loaded next to config.json), 'PID' branch in get_signal_index, and the pid[] input is STRIDE 4 per loop [out,err,pv,sp]: plain "PID:Name" = OUT, "PID:Name".OUT/.ERR/.PV/.SP (aliases OUTPUT/U/ERROR/MEAS/SET/SETPOINT) hit the slots. SIGNAL_PROP previously emitted literal 0.0 for anything non-VFD/STEP, and pid_map was never filled. Pairs with server 2.13.3 (builds the stride-4 array from telemetry with the CORRECT keys -- it passed tel.get('output') but the telemetry key is 'out', so every PID value entering expressions was 0). Prev 3.7.1: AI + TC signal maps now include ALL channels indexed by PHYSICAL POSITION (matching the positional ai[]/tc[] value arrays), regardless of the include flag -- completes what 3.3.1 did for AO (DO was always positional). The include filter COMPACTED indices: with the bench E-TC auto-detect saving 6 unplugged TCs include=false, "TC:MakeupHtr" mapped to tc[0] = FeedTemp's slot, so the makeup over-temp trip watched the wrong sensor in real mode (and the 6 excluded TCs fell to "Unknown -> index 0"). Same latent shift for any excluded middle AI. Prev 3.7.0: CTR (hardware counter) is a first-class signal type -- "CTR:Name" emits ctr[idx]; ctr_map in SignalMap (from boards1608[].counters), CTR in get_signal_index + _KNOWN_SIG_TYPES, a double* ctr param threaded through per-expr + batch C++ signatures and the call site (after scale), ctr_map written to metadata. DLL signature 18 -> 19 params (delete any stale expressions.dll). Prev 3.6.0: rand()/randn()/sign() map to xorshift32 runtime helpers (expr_rand/expr_randn/expr_sign) added to the C++ preamble; floor/ceil/round pass through <cmath>. Pairs with expr_engine 2.6.0. 3.5.0: DO_ASSIGN emits the RAW value (server thresholds normal DOs / uses it as 0..1 PWM duty). 3.4.0: STEP: stepper-drive refs (reads/status/commands) reuse the vfd_in[]/vfd_out[] machinery tagged manager='stepper'; VFD refs + DLL signature unchanged. 3.3.2: unknown AO/AI signal warnings now list the available channel names (diagnostic for name mismatches). 3.3.1: AO signal map now includes ALL analog-output channels regardless of the include flag (matches DO handling) and indexes them by physical position to align with the AO snapshot array (get_ao_snapshot/_ao_vals) -- fixes "AO:Name" reads returning 0.0 in expressions when the channel was not include-flagged. 3.3.0: restored Scale: support in the compiled DLL -- scale_map in SignalMap (reads scales.json), SCALE handled in get_signal_index, a 16th double* scale parameter threaded through per-expr + batch C++ signatures and the batch call site, scales.json loaded by compile_all_expressions, scale_map written to metadata. "Scale:Name" now emits scale[index] and reads the real serial-scale value. Keeps the 3.2.3 print/printf/min/max fixes. DLL signature 15 -> 16 params (delete any stale expressions.dll). 3.2.3: print()/printf() with a leading MESSAGE string now emit a real printf (your expressions use print("text", args) logging) instead of printf(0.0); integer format specifiers (%d etc.) are coerced to %g since all expression values are doubles; printf is treated as an alias of print; a quoted string that is not a real TYPE:name reference resolves to 0.0 instead of being mis-parsed as a signal (fixes the "min lox not reached[0]" garble from messages containing a colon). Scale: refs still emit a 0.0 placeholder (no scale array in the DLL signature) and are reported by name at build time. 3.2.2: compile_all_expressions() accepts scales_file= and **kwargs so a newer server.py passing scales_file does not crash with TypeError. This generator does not emit C++ for Scale: refs; it warns if any expression uses one. 3.2.1: CALL codegen now translates min/max to std::min/std::max with double casts, and print(...) to an expr_print/expr_print_multi helper (added to the C++ prelude with <cstdio>/<cstdarg>). Fixes C3861 'print' / 'min' not found and the printf double-arg error when expressions use print()/min()/max(). The bare func-name passthrough only ever worked for <cmath> names.
 
 import json
@@ -31,6 +31,7 @@ from expr_engine import Lexer, Parser
 
 _VFD_CMD_TOKENS = {"ENABLE","DISABLE","RUN","STOP","RPM","HZ","FREQ","DIR","DIRECTION","REVERSE","REV","FORWARD","FWD","FAULT_RESET","RESET"}  # semantic VFD write targets (routed to controller methods)
 _STEP_CMD_TOKENS = {"ENABLE","DISABLE","RUN","STOP","VELOCITY","VEL","RPM","MOVE","MOVETO","JOG","ALARM_RESET","RESET"}  # semantic stepper write targets
+_BRUSH_CMD_TOKENS = {"ENABLE","DISABLE","RUN","STOP","SPEED","PCT","DUTY","POWER","RAW","SHUTDOWN","STARTUP"}  # semantic brushed-drive write targets
 
 class SignalMap:
     """Maps signal names to array indices"""
@@ -214,6 +215,15 @@ class CPPCodeGenerator:
         v = str(value).strip()
         if v[:5].upper() == 'STEP:':
             v = v[5:]
+        m = self._VFD_RE.match(v)
+        if not m: return (None, None, None)
+        name = m.group(1).strip(); ref = m.group(2)
+        if ref.startswith('#'): return (name, ref, 'raw')
+        return (name, ref[1:], 'param')
+    def _parse_brush_inquote(self, value):
+        v = str(value).strip()
+        if v[:6].upper() == 'BRUSH:':
+            v = v[6:]
         m = self._VFD_RE.match(v)
         if not m: return (None, None, None)
         name = m.group(1).strip(); ref = m.group(2)
@@ -496,6 +506,11 @@ class CPPCodeGenerator:
                 if drive is not None:
                     return f"vfd_in[{self._vfd_read_idx(drive, token, kind, manager='stepper')}]"
                 return "0.0"
+            if isinstance(node.value, str) and node.value[:6].upper() == 'BRUSH:':
+                drive, token, kind = self._parse_brush_inquote(node.value)
+                if drive is not None:
+                    return f"vfd_in[{self._vfd_read_idx(drive, token, kind, manager='brushed')}]"
+                return "0.0"
             # AI:name / DO:name / Scale:name etc. A quoted string that is NOT a
             # real "TYPE:name" reference (e.g. a print message) resolves to 0.0
             # rather than being mis-parsed as a signal.
@@ -589,6 +604,9 @@ class CPPCodeGenerator:
             if isinstance(ref, str) and ref[:5].upper() == 'STEP:':
                 drive = ref.split(':', 1)[1].strip()
                 return f"vfd_in[{self._vfd_read_idx(drive, str(prop).upper(), 'status', manager='stepper')}]"
+            if isinstance(ref, str) and ref[:6].upper() == 'BRUSH:':
+                drive = ref.split(':', 1)[1].strip()
+                return f"vfd_in[{self._vfd_read_idx(drive, str(prop).upper(), 'status', manager='brushed')}]"
             return "0.0"
 
         elif node_type == 'VFD_ASSIGN':
@@ -611,6 +629,17 @@ class CPPCodeGenerator:
             cmd = token.upper() if (token and token.upper() in _STEP_CMD_TOKENS) else None
             if cmd: kind = 'cmd'
             idx = self._vfd_write_idx(drive, token, kind, cmd, manager='stepper')
+            return f"result = vfd_out[{idx}] = {expr};"
+
+        elif node_type == 'BRUSH_ASSIGN':
+            # "BRUSH:Name.token" = expr -> queue via vfd_out[] tagged manager='brushed'
+            drive, token, kind = self._parse_brush_inquote(node.value)
+            expr = self.generate_node(node.children[0]) if node.children else "0.0"
+            if drive is None:
+                return f"result = ({expr});"
+            cmd = token.upper() if (token and token.upper() in _BRUSH_CMD_TOKENS) else None
+            if cmd: kind = 'cmd'
+            idx = self._vfd_write_idx(drive, token, kind, cmd, manager='brushed')
             return f"result = vfd_out[{idx}] = {expr};"
         
         # Operators

@@ -26,7 +26,7 @@ VERSION 2.0 Changes:
 - Added buttonVars support for reading frontend button states
 - buttonVars are read-only in expressions (set by UI buttons)
 """
-__version__ = "2.7.0"  # CTR (hardware counter) signal type: "CTR:Name" resolves via ctr_list/ctr in the Evaluator cache + slow path (read-only input, parallel to AI/TC)
+__version__ = "2.8.0"  # BRUSH (brushed DC drive) signal type: "BRUSH:Name.SPEED" = pct / .ENABLE / .STOP writes queue to the brushed manager (vfd_writes tagged manager='brushed'), "BRUSH:Name".CURRENT etc. read signal_state['brushed'] (russ 11/30, Sabertooth 2x32). Prev 2.7.0: CTR (hardware counter) signal type: "CTR:Name" resolves via ctr_list/ctr in the Evaluator cache + slow path (read-only input, parallel to AI/TC)
 __updated__ = "2026-06-23"  # 2.6.0: new math fns rand() (uniform [0,1)), randn() (standard normal), floor/ceil/round, sign() -- for dithering/noise modeling. C++ path uses xorshift32 helpers (expr_rand/expr_randn/expr_sign); both backends case-insensitive. 2.5.0: SWITCH/CASE/DEFAULT/ENDSWITCH keyword block added (parse_switch). Pure parser-level desugar into the existing IF/ELSE-IF/ELSE AST -- no new eval or codegen, so the Python evaluator AND the C++ transpiler (which reuse this Lexer/Parser) both get it identically. No fall-through (CASE is independent; no break). SWITCH/CASE/DEFAULT/ENDSWITCH are now reserved words. 2.4.0: DO_ASSIGN records the RAW value (threshold/PWM-duty applied at write time). 2.3.0: added STEP: stepper-drive reads/status/commands (mirrors VFD:, routed to the stepper manager via manager='stepper' tag). 2.2.0: Python evaluator now supports print()/printf() (printf-style logging to stdout with [EXPR] prefix, matching the compiled C++ path); a leading message/format string is handled and %-formatted with the numeric args. Fixes "Unknown function: print" in the Python fallback path. Also added VFD: status reads (RPM/HZ/CURRENT/...).
 
 import re
@@ -266,6 +266,9 @@ class Parser:
                     elif signal_type == 'STEP':
                         # "STEP:Name.token" = expr  (queued to stepper worker)
                         return self.make_node('STEP_ASSIGN', signal_name, [expr])
+                    elif signal_type == 'BRUSH':
+                        # "BRUSH:Name.token" = expr  (queued to the brushed-drive bus worker)
+                        return self.make_node('BRUSH_ASSIGN', signal_name, [expr])
         
         # Not an assignment, just an expression
         return self.parse_or()
@@ -830,12 +833,25 @@ class Evaluator:
                                         'kind': kind, 'cmd': cmd, 'manager': 'stepper'})
             return value
 
+        elif node.type == 'BRUSH_ASSIGN':
+            # "BRUSH:Name.token" = value -> queue a brushed-drive write (manager-tagged)
+            value = self.eval_node(node.children[0])
+            name, token = self._split_brush_ref(node.value)
+            if name:
+                cmd = token.upper() if (token and token.upper() in self._BRUSH_CMD_TOKENS) else None
+                kind = 'cmd' if cmd else ('raw' if str(token).startswith('#') else 'param')
+                self.vfd_writes.append({'drive': name, 'token': token, 'value': float(value),
+                                        'kind': kind, 'cmd': cmd, 'manager': 'brushed'})
+            return value
+
         elif node.type == 'SIGNAL':
             # Signal reference: "AI:Tank"  (VFD/STEP reads routed to the live snapshot)
             if isinstance(node.value, str) and node.value[:4].upper() == 'VFD:':
                 return self._resolve_vfd_read(node.value)
             if isinstance(node.value, str) and node.value[:5].upper() == 'STEP:':
                 return self._resolve_step_read(node.value)
+            if isinstance(node.value, str) and node.value[:6].upper() == 'BRUSH:':
+                return self._resolve_brush_read(node.value)
             return self.resolve_signal(node.value)
         
         elif node.type == 'SIGNAL_PROP':
@@ -949,7 +965,7 @@ class Evaluator:
         
         return 0.0
     
-    _KNOWN_SIG_TYPES = ('AI', 'AO', 'DO', 'TC', 'PID', 'MATH', 'LE', 'EXPR', 'SCALE', 'VFD', 'STEP')
+    _KNOWN_SIG_TYPES = ('AI', 'AO', 'DO', 'TC', 'PID', 'MATH', 'LE', 'EXPR', 'SCALE', 'VFD', 'STEP', 'BRUSH')
 
     def _is_real_signal_ref(self, sigval: str) -> bool:
         """True if a quoted string is a real TYPE:name reference; False if it is
@@ -1019,6 +1035,40 @@ class Evaluator:
         except (TypeError, ValueError): return 0.0
     def _resolve_step_status(self, name, prop):
         snap = self._step_snap(name); key = self._STEP_PROP_KEY.get(str(prop).upper())
+        if key == '__wf__': return 1.0 if snap.get('write_fault') else 0.0
+        if key is None: return 0.0
+        v = snap.get(key)
+        if isinstance(v, bool): return 1.0 if v else 0.0
+        try: return float(v) if v is not None else 0.0
+        except (TypeError, ValueError): return 0.0
+
+    # ---- Brushed DC drive (BRUSH:) read+write (Python path; serial via bus worker) ----
+    _BRUSH_REF_RE = __import__('re').compile(
+        r'^(?:BRUSH:)?([A-Za-z0-9_\- ]+?)(\.[A-Za-z0-9_.]+|#0[xX][0-9A-Fa-f]+|#[0-9]+)$')
+    _BRUSH_PROP_KEY = {'SPEED':'duty_pct','PCT':'duty_pct','DUTY':'duty_pct','POWER':'duty_pct',
+        'CMD':'cmd_pct','TARGET':'target_pct','RAW':'duty_raw','CURRENT':'current_a',
+        'AMPS':'current_a','I':'current_a','VOLTAGE':'battery_v','V':'battery_v',
+        'BATTERY':'battery_v','BUS':'battery_v','TEMP':'temp_c','TEMPERATURE':'temp_c',
+        'ENABLED':'enabled','RUNNING':'running','FAULT':'fault','ALARM':'fault','OK':'ok',
+        'WRITEFAULT':'__wf__'}
+    _BRUSH_CMD_TOKENS = {"ENABLE","DISABLE","RUN","STOP","SPEED","PCT","DUTY","POWER",
+                         "RAW","SHUTDOWN","STARTUP"}
+    @classmethod
+    def _split_brush_ref(cls, value):
+        m = cls._BRUSH_REF_RE.match(str(value).strip())
+        if not m: return (None, None)
+        name = m.group(1).strip(); ref = m.group(2)
+        return (name, ref if ref.startswith('#') else ref[1:])
+    def _brush_snap(self, name):
+        return (self.signal_state.get('brushed', {}) or {}).get(name, {}) or {}
+    def _resolve_brush_read(self, value):
+        name, token = self._split_brush_ref(value)
+        if not name: return 0.0
+        v = self._brush_snap(name).get(token)
+        try: return float(v) if v is not None else 0.0
+        except (TypeError, ValueError): return 0.0
+    def _resolve_brush_status(self, name, prop):
+        snap = self._brush_snap(name); key = self._BRUSH_PROP_KEY.get(str(prop).upper())
         if key == '__wf__': return 1.0 if snap.get('write_fault') else 0.0
         if key is None: return 0.0
         v = snap.get(key)
@@ -1167,6 +1217,8 @@ class Evaluator:
             return self._resolve_vfd_status(signal_ref.split(':', 1)[1], prop)
         if isinstance(signal_ref, str) and signal_ref[:5].upper() == 'STEP:':
             return self._resolve_step_status(signal_ref.split(':', 1)[1], prop)
+        if isinstance(signal_ref, str) and signal_ref[:6].upper() == 'BRUSH:':
+            return self._resolve_brush_status(signal_ref.split(':', 1)[1], prop)
         # Try cache first for fast lookup
         cache_key = signal_ref.upper() if ':' in signal_ref else None
         if cache_key and cache_key in self._signal_cache:
