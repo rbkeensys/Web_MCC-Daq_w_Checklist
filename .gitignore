@@ -27,3 +27,16 @@ logs/
 *.pem
 server/config/ssl/
 server/config/machineTotals.json
+
+# --- MACHINE-LOCAL live config (12/1: a pull swapped the Pi's MVR config for
+# the mixing rig's -- these are per-machine, NEVER shared via git; the tracked
+# profiles config_MVR.json / mixrig_config.json / expressions_MVR.json /
+# mixrig_expr.json / layout_MVR.json are the shared backups) ---
+server/config/config.json
+server/config/layout.json
+server/config/script.json
+server/config/stepper_instances.json
+server/config/vfd_instances.json
+server/config/expressions.json
+server/config/machineSite.json
+server/config/machineTotals_*.json

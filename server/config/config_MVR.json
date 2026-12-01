@@ -10,7 +10,7 @@
         {
           "name": "EvapPress",
           "slope": 8.625,
-          "offset": -5.100229606628419,
+          "offset": -5.16366464089662,
           "cutoffHz": 0.1,
           "units": "psia",
           "include": true,
@@ -22,7 +22,7 @@
         {
           "name": "SteamPress",
           "slope": 8.625,
-          "offset": -4.891718406677246,
+          "offset": -5.029697927728755,
           "cutoffHz": 0.1,
           "units": "psia",
           "include": true,
@@ -184,14 +184,14 @@
         },
         {
           "name": "MistValve",
-          "invert": false,
+          "invert": true,
           "normallyOpen": true,
           "momentary": false,
           "actuationTime": 0.0,
           "include": true,
           "logicElement": null,
           "mode": "toggle",
-          "pwmPeriodMs": 5000
+          "pwmPeriodMs": 5000.0
         }
       ],
       "analogOutputs": [
@@ -257,7 +257,7 @@
           "ch": 2,
           "name": "VaporIn",
           "type": "K",
-          "offset": 1.7998354911804206,
+          "offset": 0.0861150650751017,
           "cutoffHz": 0.02
         },
         {
@@ -265,7 +265,7 @@
           "ch": 3,
           "name": "VaporOut",
           "type": "K",
-          "offset": 0.18412510553995887,
+          "offset": -0.36095233190627596,
           "cutoffHz": 0.02
         },
         {
@@ -273,7 +273,7 @@
           "ch": 4,
           "name": "MakeupHtr2",
           "type": "K",
-          "offset": 0.0,
+          "offset": -1.0126661346072263,
           "cutoffHz": 0.02
         },
         {
@@ -281,7 +281,7 @@
           "ch": 5,
           "name": "SteamChest",
           "type": "K",
-          "offset": -1.1831985155741407,
+          "offset": -0.6250863983517583,
           "cutoffHz": 0.02
         },
         {
@@ -289,7 +289,7 @@
           "ch": 6,
           "name": "MakeupHtr",
           "type": "K",
-          "offset": -5.155642461776733,
+          "offset": -1.5811434927440828,
           "cutoffHz": 0.2
         },
         {
@@ -297,7 +297,7 @@
           "ch": 7,
           "name": "SuperHtr",
           "type": "K",
-          "offset": -1.5478097915649442,
+          "offset": 0.896744955153693,
           "cutoffHz": 0.2
         }
       ],
