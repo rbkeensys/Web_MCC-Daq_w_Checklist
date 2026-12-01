@@ -40,3 +40,6 @@ server/config/vfd_instances.json
 server/config/expressions.json
 server/config/machineSite.json
 server/config/machineTotals_*.json
+server/config/radar_level.json
+server/config/pico_counters.json
+server/config/brushed_instances.json

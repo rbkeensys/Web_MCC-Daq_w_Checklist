@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "port": "/dev/serial/by-id/usb-FTDI_USB-RS485-WE_FTBL6QQ2-if00-port0",
+  "pollMs": 400,
+  "slave": 1,
+  "maxAgeS": 5.0,
+  "blindMM": 230.0,
+  "lostMM": 640.0,
+  "medianN": 15,
+  "maxSlewMMS": 3.5,
+  "jumpMM": 10.0,
+  "offsetLeakMMS": 0.1,
+  "ratioTolPct": 8.0,
+  "offsetMaxMM": 60.0,
+  "confirmN": 4,
+  "confirmBandMM": 8.0,
+  "distStatic": "radarDistMM",
+  "ageStatic": "radarAgeS",
+  "okStatic": "radarOK",
+  "offsStatic": "radarOffsMM"
+}
