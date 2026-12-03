@@ -5,7 +5,7 @@
   "slave": 1,
   "maxAgeS": 5.0,
   "blindMM": 230.0,
-  "lostMM": 640.0,
+  "lostMM": 660.0,
   "medianN": 15,
   "maxSlewMMS": 3.5,
   "jumpMM": 10.0,
