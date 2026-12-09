@@ -315,6 +315,11 @@ class InstallerGUI:
         for config_src in config_sources:
             if config_src.exists():
                 for json_file in config_src.glob("*.json"):
+                    # active_files.json is MACHINE-LOCAL (which job files this box
+                    # last loaded, russ 12/9) -- never push the build machine's
+                    # choice onto the install target.
+                    if json_file.name == "active_files.json":
+                        continue
                     shutil.copy2(json_file, install_dir / "config" / json_file.name)
                 break
 

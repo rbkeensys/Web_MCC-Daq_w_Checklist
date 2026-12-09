@@ -43,3 +43,7 @@ server/config/machineTotals_*.json
 server/config/radar_level.json
 server/config/pico_counters.json
 server/config/brushed_instances.json
+# which named job file each config role uses on THIS machine (russ 12/9)
+server/config/active_files.json
+# scratch folder a NOT USED job role writes into; wiped at every launch
+server/config/_unused/

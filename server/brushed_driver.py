@@ -17,8 +17,8 @@ Speed is commanded in PERCENT of full output (-100..100, sign = direction).
 """
 from __future__ import annotations
 
-__version__ = "1.0.0"
-__updated__ = "2026-11-30"  # 1.0.0: first cut (russ 11/30: 'put this into the main MVR system for assignment ... add Brushed ... deal with motor 1 or 2 on the same com port'). Sabertooth 2x32 plain-text over USB, shared-port bus with per-channel instances, software enable gate + max% clamp + slew, zero-on-connect / zero-on-stop (the Sabertooth has NO serial timeout by default: a set command persists forever), command-not-taken diagnostic (DIP mode / e-stop) from the duty readback.
+__version__ = "1.0.1"
+__updated__ = "2026-12-09"  # 1.0.1: file names resolve through self.names (active job files, russ 12/9). 1.0.0: first cut (russ 11/30: 'put this into the main MVR system for assignment ... add Brushed ... deal with motor 1 or 2 on the same com port'). Sabertooth 2x32 plain-text over USB, shared-port bus with per-channel instances, software enable gate + max% clamp + slew, zero-on-connect / zero-on-stop (the Sabertooth has NO serial timeout by default: a set command persists forever), command-not-taken diagnostic (DIP mode / e-stop) from the duty readback.
 
 import json
 import queue as _queue
@@ -522,8 +522,9 @@ class BrushedManager:
     (keyed by instance name). Instances on the same port must use the same drive
     model and different channels."""
 
-    def __init__(self, cfg_dir):
+    def __init__(self, cfg_dir, names=None):
         self.cfg_dir = Path(cfg_dir)
+        self.names: dict = dict(names or {})   # legacy file name -> active job file name
         self.configs: dict = {}        # key -> motor config dict
         self.instances: list = []
         self.buses: Dict[str, SabertoothBus] = {}       # port -> bus
@@ -533,7 +534,7 @@ class BrushedManager:
 
     def load_files(self):
         def _read(name, default):
-            p = self.cfg_dir / name
+            p = self.cfg_dir / self.names.get(name, name)
             if not p.exists():
                 return default
             try:

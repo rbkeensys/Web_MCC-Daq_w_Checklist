@@ -82,7 +82,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -114,9 +114,9 @@ from expr_engine import global_vars as expr_global_vars
 import logging, os, math
 
 # Version tracking - all in one place
-__version__ = "2.13.46"
+__version__ = "2.13.51"
 
-__updated__ = "2026-12-03"  # 2.13.46: CHART BACKFILL (russ 12/3 'F5 loses the running charts... keep the data on the pi and serve the current trace buffer'): POST /api/history serves the ACTIVE session CSV's recent samples (tail-read backward, stride-decimated, selector->column mapping via the logger's name_for; gvar_/bvar_/friendly ai-tc-do-expr/pid<i>_out/scale<i>; ctr/dopin/math return null) + t0_wall (log start) so every browser seeds the SAME traces on the LOG's clock -- F5/phone no longer restart traces; 'start a new log' stays the only way to zero. Logger's 1 MB buffer is flushed before the read. Pairs with app.js 2.1.157. Prev 2.13.45: BRUSHED DC DRIVES (russ 11/30: 'put this into the main MVR system for assignment ... add Brushed ... deal with motor 1 or 2 on the same com port'): new server/brushed_driver.py (Sabertooth 2x32 plain text over USB; one serial BUS per port shared by per-channel instances, one worker thread per bus) wired as a third drive family beside VFD and Stepper -- BrushedManager at boot, brushed_motors.json / brushed_instances.json, REST /api/brushed/{drives,configs,instances,status} + /api/brushed/{name}/{enable,disable,speed,stop}, expression token "BRUSH:Name.SPEED" = pct (-100..100) / .ENABLE / .STOP and status reads .SPEED/.CURRENT/.VOLTAGE/.TEMP/.ENABLED/.RUNNING/.FAULT through the existing vfd_in[]/vfd_out[] arrays tagged manager='brushed' (NO DLL signature change), "brushed" in signal_state and the tick frame. Outputs are zeroed on connect, rebuild and shutdown because the Sabertooth has no serial timeout. Pairs with expr_engine 2.8.0, expr_to_cpp 3.9.0, app.js 2.1.145. Prev 2.13.44: RADAR LEVEL (russ 11/17: 80GHz Modbus radar goes on the rig; level calibration next): new server/radar_level.py 1.0.0 polls the transmitter (slave 1, 9600 N81, FC03 reg 0x0000 = distance mm) on its own thread and stamps BY NAME into expression statics -- radarDistMM (last GOOD distance; a lost-echo 3000 clamp is HELD OVER, never published), radarAgeS (s since last good), radarOK (fresh+valid flag) -- right after the Pico stamp, so dashboard/charts/CSV get them for free. mm->mL calibration (radarZeroMM/radarMlPerMM/radarRefML) and the LEVEL SOURCE SELECT (levelSrcSel: 0 = tank-gauge reed stick AI6 decode, 1 = radar) live in SensorMux/Setpoints, visible and live-tunable. Config config/radar_level.json (GET/PUT /api/radar, GET /api/radar/status, GET /api/radar/ports); set the port by-id on the Pi (other RS485 adapters: stepper 38400, VFD -- generic FTDI/CH340 VIDs can't be told apart; "auto" probes with one harmless FC03 read, bench only). /api/diag carries a radar block. Pairs with app.js 2.1.131 (Radar editor) + expressions radar statics. Prev 2.13.43: PICO PULSE COUNTERS (russ 11/16: four flow meters, the E-1608 has one counter): new server/pico_counter.py 1.0.0 keeps the MCC-CTR4 Pico (pi_port/pico_ctr4, hard-IRQ counting) open on USB serial, polls it at pollMs, and turns the monotonic totals into hz (delta/window, 1/period at low flow, 0 when the Pico reports stale), rate = (hz+hzOffset)*60/pulsesPerUnit (SMWF-0420A: 3000 p/L, +3 Hz) and a reboot-proof total; values are STAMPED BY NAME into expression statics (rateStatic/totalStatic) right after the E-TC DIN stamp -- no DLL-signature change, and dashboard/charts/CSV gvar_ columns get them for free. Config per machine in config/pico_counters.json (GET/PUT /api/pico, GET /api/pico/status, GET /api/pico/ports, POST /api/pico/zero {ch?}); /api/diag carries a pico block; shutdown stops the thread. Pairs with app.js 2.1.130 (Counters editor) + expressions picoRate0..3/picoTotal0..3. Prev 2.13.42: BAROMETER ON THE DASHBOARD + 10 s CADENCE (russ 11/16, sensor live at 0x76): _baro_task now reads every _BARO_PERIOD_S=10 s (was 2 s) and stamps THREE statics each pass -- atmPressRef (EMA, alpha 0.3 => ~30 s settle; a weather front moving the whole rig is followed within a minute), plus NEW baroPsi (latest raw reading) and baroTempC (sensor temperature) for staticvar dashboard widgets (expressions Setpoints declares them; a tree without them just skips the stamp). Sensor-lost threshold rescaled to the new period (30 misses = 5 min). Pairs with app.js 2.1.128 (Zero dialog: Barometer panel with one-click balance of the vessel PTs to baro psia and all TCs to baro degC). Prev 2.13.41: BMP388/390 LIVE BAROMETER (russ 11/11: 'the ambient reading this start was way too low so we can't use the rig's transducers' -- BMP388 on the Pi's I2C arrives Monday). New server/bmp388.py driver (Bosch floating-point compensation, probe 0x77/0x76 on /dev/i2c-1); _baro_task polls 0.5 Hz, slow-EMAs, sanity-bands 13..16 psia, and stamps atmPressRef continuously; machineSite persistence unchanged. No sensor = silent no-op (operator prompt / Set Ambient in charge). /api/diag carries baro_chip/psi/temp/err. Pairs with expressions d7795c8 (auto capture removed) + UI 2.1.126 (mandatory run-start ambient prompt). Prev 2.13.40: MACHINE SITE restore-race fix (both windows): (a) recompile swaps call _site_reseed() immediately; (b) _machine_site_task polls at 2s for its first ~90s because acquisition start re-inits the DLL statics AFTER the boot _load_machine_site(), wiping the reference until the first poll (journal 11/5: loaded 12:47:11, restored 12:48:11). -- a recompile (expression/PID/scales save) resets statics to file defaults, zeroing atmPressRef, and only the 60s _machine_site_task would restore it. If RUN started inside that window (russ 11/5: Save -> RUN 6s later) the expressions' provisional run-start capture legitimately fired on the SEALED rig (vent closed, residual pressure 14.58 vs the barometer-set 14.386) and the task then SAVED the bad value as a 'weather change', clobbering the Set Ambient reference. Every cpp_backend swap now calls _site_reseed() immediately, so the persisted site reference is back in the statics before the next tick and the provisional window (atmPressRef<=0) can never open on a recompile. Prev 2.13.39: MACHINE SITE persistence -- the MVR static atmPressRef (the measured atmospheric reference the blower suction floor is relative to, captured by BlowerControl during a long idle) now survives restarts and recompiles in config/machineSite.json: loaded into the static at boot, saved whenever it changes (ANY direction -- weather and altitude are legitimate, so no monotonic guard), restored only if a statics reset zeroes it. Russ 11/4: 'the rig is taken to Denver ... it reads the atmospheric press ... and changes the floor to that Denver value -- it adapts to its environment'. Prev 2.13.38: WS hello carries the active log-SESSION name (self-healing session badge). The one-shot {"type":"session"} broadcast fires at acq start, which since 2.13.35 acq-at-boot happens with ZERO clients connected -- any browser joining later never learned the session name and the top-bar badge next to the versions strip showed blank (visible only as a reconnect race; russ 10/27 "did something disappear off the top menu bar"). Pairs with app.js 2.1.117. Prev 2.13.37: WS LATEST-FRAME-WINS senders + dopin[] (russ 10/6: indicators lagged the DO bits by seconds). broadcast() previously awaited send_text per client inline: one slow link (Cloudflare tunnel, busy kiosk) backpressured the whole fan-out and stale tick frames queued in transport buffers -- the UI matched the logic, just seconds late, drifting later. Now each client gets a sender task + tiny mailbox: tick frames REPLACE the pending one (only the freshest is ever in flight; a slow link shows fresh data at whatever rate it can carry), non-tick messages (hello/disk_alert/check_event/cl_host/console) queue in order and are never dropped; broadcast() just fills mailboxes (no awaits -- acq tick jitter from WS fan-out is gone). _ws_send_to routes through the same mailbox. Plus dopin[]: tick frame carries the ACTUAL logical pin state for PWM DOs (mcc_bridge 2.6.7 pwm_pin_states; non-PWM channels mirror do[]) so charts/indicators can plot the real valve/heater switching (app.js 2.1.116 'pin' signal kind) instead of the duty. Pairs with app.js 2.1.116 (tick coalescing client-side too). Prev 2.13.36: viewer bundle carries chart series COLORS (app.js 2.1.114 collects; bokeh_viewer 1.1.0 renders with the app-chart colors + legend). Prev 2.13.35: ACQ AT BOOT -- acquisition no longer waits for the first browser connection (headless restarts sat with open hardware, no ticks, no control eval and a 0-byte log until a UI happened to connect: 9/4, 9/11 x2). Safe: restarts land IDLE + DO safe-init; WS-connect start kept as fallback. Prev 2.13.34: LOCAL VIEWER -- the Viewer button opens the log viewer on the CLICKING computer: POST /api/log_viewer/launch {bundle_only:true} just writes the scales bundle; the browser then invokes the mccviewer: protocol (register once per computer with tools/register_viewer_protocol.bat) whose handler server/viewer_local_launch.py downloads the active-or-newest session over the /api/logs endpoints (sessions now report the ACTIVE session too; new GET /api/logs/viewer_scales) and runs log_viewer.py locally. Rig-screen launch stays available (menu entry, no bundle_only). Prev 2.13.33: log-viewer RIG DISPLAY ATTACH -- the systemd service has no display env, so the Tk viewer died with "no $DISPLAY" (russ 9/11). On Linux the launch now borrows the kiosk session's Xauthority (sudo cp to an mvr-owned copy) and sets DISPLAY=:0, so the viewer opens on the rig touchscreen. Prev 2.13.32: POST /api/totals/reset -- legitimate lifetime-totals reset: archives to machineTotals_<date>_<time>.json then zeroes guard baseline + statics + file together (no server stop needed; the monotonic guard accepts it because its own reference updates). Pairs with app.js 2.1.109 Reset Totals button. Prev 2.13.31: SD/DISK SPACE GUARD -- logs volume checked 1/min; >=90% broadcasts {type:disk_alert} to every browser (and in the WS hello) forcing a decision on any one computer: download closed sessions (GET /api/logs/sessions + /api/logs/download/{session}/{fname}) then delete, or POST /api/logs/prune (oldest-first to target_pct 85, {all:true} = every closed session; the ACTIVE session is never touched). Space recovery clears the modal on ALL watchers. Born of 9/7: a 14GB full-rate log filled the card, the logger died mid-run. Pairs with app.js 2.1.108. Prev 2.13.30: SHARED CHECKLIST LIBRARY -- config/checklists/ (GET /api/checklists list + GET/PUT/DELETE /api/checklists/{name}, text in JSON {"text"}); any browser that loads a checklist .txt locally auto-publishes it, every other computer pulls it with one click (checklist_widget 1.20.0 Shared button) -- no more hand-copying the file between computers. GETs open, PUT/DELETE control-only via the mutating-verb middleware. Prev 2.13.28: SHARED LAYOUT LIBRARY -- named layouts in config/layouts/ (GET /api/layouts list + GET/PUT/DELETE /api/layouts/{name}); any visitor incl. view-only can browse+load (GETs are open, applying is local), publish/delete stay control-only via the existing mutating-verb middleware. Last-used localStorage + first-time default unchanged. Pairs with app.js 2.1.105 (Layouts menu). Prev 2.13.27: POST /api/server/restart (config-page button) -- detached sudo systemctl restart. Prev 2.13.26: MACHINE LIFETIME TOTALS -- energyKWh/energyProdL persist in config/machineTotals.json (loaded at boot, saved 1/min atomically); monotonic guard restores on any statics wipe; only editing the file (server stopped) resets. Pairs with PowerMeter resetEnergyCalcs neutered. Prev 2.13.25: OWNER_EMAILS baked in (russ@keensystems.com) -- unconditional control, immune to config/list accidents. Prev 2.13.24: CONTROL ALLOWLIST (config controlUsers): when non-empty, only those Access identities control -- everyone else who authenticates is view-only automatically (pair with an Access policy of Everyone + one-time PIN for a public view-only dashboard). Prev 2.13.23: VIEW-ONLY accounts (config viewOnlyUsers, matched against Cf-Access-Authenticated-User-Email -- 403 on mutating /api calls + readonly flag in WS hello) and SERVER DEFAULT LAYOUT (GET/PUT /api/layout/default; fresh browsers apply it automatically). Prev 2.13.22: corrupt expression libs are QUARANTINED on load failure (renamed .corrupt -> staleness check recompiles) instead of silently running the python evaluator forever. Prev 2.13.21: SYSTEMD WATCHDOG (Type=notify/WatchdogSec=30): pet only while acq ticks advance and DO writes are not stuck failing (bridge 2.6.4 streak) -- crash, hang, or wedged handles all trigger restart; BOOT-TIME hardware safe-init opens the DAQs and drives all DOs OFF at server start (no client needed -- an unattended reboot could otherwise leave the E-1608 heater DO latched from before). Prev 2.13.20: SAFETY -- acquisition runs headless once started (no cancel on zero clients), open() made idempotent (bridge 2.6.3), and acq-loop shutdown drives all DOs OFF. Root-caused from the 7/24 400C superheat runaway: browser bounce -> task cancel with outputs frozen -> re-open on live uldaq handles -> every write "Invalid device handle" for 5 min. Prev 2.13.19: have_hw flag (mcculw OR uldaq) in WS hello + /api/diag -- on the Pi HAVE_MCCULW is False so hwReady never latched and DO buttons sat in the not-connected color forever. Prev 2.13.18: /api/ui/keyboard now toggles the NATIVE squeekboard via DBus SetVisible (any seat user) -- wvkbd retired; squeekboard was innocent all along (it rendered BEHIND the compositor-fullscreen kiosk; the --app-window kiosk fixed the layering). Prev 2.13.17: POST /api/ui/keyboard -- toggles wvkbd (SIGRTMIN via sudo pkill) on the rig display for the keyboardless kiosk; pairs with app.js 2.1.93 top-bar OSK button. wvkbd chosen over squeekboard (which never rendered on labwc despite full protocol support). Prev 2.13.16: POST /api/ui/close -- closes the kiosk chromium on the server machine (pkill scoped to localhost:8000 cmdlines; Linux only) so a keyboardless rig display has an on-screen exit. Pairs with app.js 2.1.92 Close UI button. Prev 2.13.15: LATE-HARDWARE RETRY in acq_loop -- configured DAQs missing at open() are re-discovered every ~10s off-thread (mcc_bridge 2.6.1 reopen_missing): power the boards up AFTER the server and they get picked up live (E-1608 DO safe-init + counter clears, E-TC DIN config included). Prev 2.13.14: ECO LOGGING mode -- config.json logMode "eco" decimates session logging to logHz (default 1 Hz) with daily-rotated files (session_YYYYMMDD.csv) and logRetainDays pruning; logMode "full" (default) keeps the historical every-tick single-file behavior. For self-hosted rigs (Raspberry Pi on SD/limited storage). Pairs with logger.py 2.4.0 + app_models 2.5.0 + app.js Logging section in the config editor. Prev 2.13.13: config.json participates in DLL staleness -- the compiled DLL binds channel NAMES to slot numbers at compile time, so a config rename/swap requires a recompile even with identical expressions (rig 7/24: demister channel swap left the running DLL reading the pulled-high flood input as DemisterWater -> phantom wet). Boot should_recompile now compares CFG_PATH too, and the 2.13.11 no-change save short-circuit refuses to skip when config.json is newer than the loaded DLL. Prev 2.13.12: RASPBERRY PI / LINUX PORT -- DLL_EXT (.dll on nt, .so elsewhere) generalizes every versioned-lib glob/name; compile_cpp grows a posix g++ branch (-O2 -shared -fPIC -> .so); expr_to_cpp 3.8.2 emits a portable EXPORT macro (#ifdef _WIN32); mcc_bridge 2.6.0 adds full E-1608 uldaq parity (Ethernet discovery by product name, AI/AO/DO/CTR) so the same tree runs on a Pi 4B; FreeLibrary already self-gated (hasattr windll). Deployment kit in pi_port/ (install.sh, systemd unit, bench_daq_test.py, PI_SETUP.md). Windows behavior byte-identical -- all new paths guarded by os.name / HAVE_ULDAQ. Prev 2.13.11: NO-CHANGE expression save short-circuit -- PUT /api/expressions compares the incoming body to the on-disk expressions.json (canonical JSON) and, when identical with a compiled backend in control, returns {ok,unchanged,version} WITHOUT recompiling: the Expr version no longer ticks up on a no-op Save, and the live statics (learned feedBaseLpm, energy totals, user-tweaked setpoints) survive instead of resetting to file defaults. Prev 2.13.10: /api/diag carries expr_dll (DLL_VERSION, the versioned-DLL compile counter seeded from the highest expressions_vN.dll at boot and incremented on every successful save/compile) so the UI versions strip shows "Expr N"; pairs with app.js 2.1.84. Prev 2.13.9: /api/logs/close accepts {reset_t0} -> the new session logs RELATIVE time (SessionLogger t_zero, t column starts ~0; embedded check events shifted to match). Pairs with app.js 2.1.83 (chart clock reset). Prev 2.13.8: /api/logs/close accepts {name} -- the new session directory takes the given name (sanitized to [A-Za-z0-9_-], 64 chars; empty -> timestamp convention; existing name -> timestamp appended). Pairs with app.js 2.1.82 (Start New Log name prompt). Prev 2.13.7: POST /api/zero_tc -- zero/balance THERMOCOUPLE offsets like zero_ai: average the offset-applied readings (2Hz off-thread via asyncio.to_thread so the event loop + acq cadence are not disturbed), set offset -= (avg - balance_to_value), persist config. Positional indices over get_all_thermocouples (enabled boards), NaN (open-circuit) samples skipped. Pairs with app.js 2.1.80 (TCs in the Zero dialog). Prev 2.13.6: INSTALLED-TARGET FIX -- boot no longer drops to the python expression engine when the recompile fails: it loads the newest existing DLL instead (warning logged). On PyInstaller targets with no MSVC the staleness signal is usually a LIE (onefile extraction scrambles bundled mtimes so expressions.json looks newer than the DLL it was built with); the shipped DLL + its matching expr_metadata.json are self-consistent. Pairs with build_installer.bat/installer.spec/installer.py now shipping compiled/. Prev 2.13.5: expression save ALWAYS attempts the C++ recompile -- the old gate (USE_CPP or cpp_backend) meant one failed compile dropped the app to python and every later save SKIPPED the compile (no recovery without a server restart). A successful compile now swaps back to C++ automatically; put_pid/put_scales reload-failure paths KEEP the old DLL in control instead of nulling the backend. Prev 2.13.4: SAFETY -- expression save/recompile no longer stops the control. PUT /api/expressions now compiles the NEW versioned DLL while the OLD backend keeps ticking, then swaps the pointer atomically and frees the old DLL 2s later on a daemon thread (in-flight ticks finish on the old object). The old order (disable backend -> FreeLibrary -> compile -> reload) dropped control for the whole MSVC compile: python fallback ran the new expressions with fresh statics (all-relays-on burp), PWM DO lines froze mid-cycle (active-low board = heaters POWERED), and FreeLibrary on in-use code intermittently killed the acquisition thread (control dead until manual restart, relays stuck). Failure paths now KEEP the previous DLL in control and return ok:false instead of falling back to python. Same compile-first pattern put_pid/put_scales already used. Prev 2.13.3: PID values reach expressions -- pid_vals is now STRIDE 4 per loop [out,err,pv,sp] built with the CORRECT telemetry keys (was tel.get('output'), a key that does not exist -> all zeros). Pairs with expr_to_cpp 3.8.0 ("PID:Name" + .OUT/.ERR/.PV/.SP). Prev 2.13.2: DOReq/BuzzStart active_high Optional[bool]=None -> bridge derives the channel Invert (buttons/boot send logical only); pad_board_channels at boot + GET/PUT /api/config so all physical pins always show. Prev 2.13.1: DO INVERT honored -- expression DO writes call set_do without a hardcoded active_high so the channel's configured `invert` (DigitalOutCfg) applies; pairs with mcc_bridge 2.5.0 (pwm_step + logical-OFF safe state at open). Prev 2.13.0: E-TC DIGITAL INPUTS -- mcc.read_etc_dins() (DIO bits as inputs, mcculw d_bit_in / uldaq dio.d_bit_in) read at the TC cadence and stamped into their named static vars before evaluate(), so a High-Level float switch muxes as static.dinEvapHigh -> yEvapHigh. Pairs with app_models 2.4.0 + mcc_bridge 2.4.0. Prev 2.12.2: GET/PUT /api/config now run the counter migration, so the UI sees + persists the first-class CTR structure (legacy counter-on-AI moved to board.counters[], AI slot kept as spare) instead of showing the counter as an analog. Prev 2.12.1: FIX stale-DLL load -- should_recompile_cpp_expressions() now compares expressions/pid/scales + the base DLL + metadata against the LATEST VERSIONED DLL the loader actually picks (was comparing only the base, so a manually-rebuilt base masked a stale high-numbered versioned DLL -> the app loaded a DLL whose statics mismatched the current metadata). Also seed DLL_VERSION from the highest existing versioned DLL so a rebuild increments ABOVE it. Prev 2.12.0: SYSTEM-TIME for expression timing -- the server stamps the monotonic clock (ms) into static.sysMs each tick (both backends, before evaluate) so expressions compute their REAL delta-time (static.dtReal) from it instead of the nominal tick period (timeIncSec). Accurate timers/integrals/windows; sim stays simSpeed-accelerated (dtReal*simSpeed). Also: CTR first-class counter input (ctr[] in the 19-arg DLL, read_counters, "CTR:Name"), tick frame carries "ctr". Prev 2.11.10: DRIVE WRITE RATE-LIMIT -- continuous setpoints (VFD RPM/HZ, stepper VELOCITY) now deadband + rate-limit per drive.token at wall-clock time (_DRIVE_MIN_INTERVAL 0.25s, _DRIVE_DEADBAND) in _apply_vfd_write. The blower/feed PI output dithers every tick (3992->3990->3987...), and the on-change dedup only matched EXACT values, so a fresh Modbus command was queued at the 100-160Hz tick rate (worse in sim accel) -> the worker queue overflowed (request_command False -> "NOT delivered" spam) and the serial bus lagged badly. Now negligible changes are skipped and a meaningful change is sent at most ~4x/sec per drive; discrete commands (ENABLE/DIR/STOP/...) are NOT rate-limited. Wall-clock timing so sim time-acceleration doesn't change the send rate. _drive_write_time cache cleared on rebuild. 2.11.9: SIM DRY-RUN -- when simEnable=1 and simDriveHW=0 (default), the real relays/heaters/valves (DO/AO PWM), VFD and stepper are NOT actuated (pwm_step skipped, set_do/set_ao/set_pwm_duty gated, _apply_vfd_write early-returns); do[]/ao[] still reflect commands for the UI and the sim reads the command statics, so the closed loop is unaffected. simDriveHW=1 = hardware-in-the-loop. 2.11.8: frame do[] always carries the raw commanded value (PWM duty), so PWM heater indicators read on at ANY partial duty -- previously a partial duty (0.84/0.5) was thresholded to 0 unless the hardware PWM dict existed (is_pwm), which it doesn't when no E-1608 is open (simulating) -> heater indicators looked off below full duty. 2.11.7: session CSV header now uses friendly channel/expression names (EvapPress, MakeupHtr, FeedTemp, MakeupControl, ...) instead of ai0/ao0/do0/tc0/expr0 -- _collect_log_col_names() feeds SessionLogger(col_names=...). 2.11.6: POST /api/stepper/{name}/zero_position (drive widget Reset zeroes the step count). 2.11.5: stepper re-trigger safety in _apply_vfd_write -- a stepper STOP/disable now drops the cached VELOCITY so a re-run re-sends + re-fires the move instead of being deduped (a stepper velocity is a trigger, not a held register). Pairs with FeedwaterControl rewritten to velocity-as-level. 2.11.4: drive-write robustness -- _apply_vfd_write warns ONCE when an expression drive command isn't delivered (worker not running), and _clear_drive_write_cache('stepper') drops stale on-change history on stepper rebuild so a re-connected drive actually gets re-sent the commands that start it (fixes 'expression runs but stepper does nothing, no debug'). 2.11.3: manual stepper control endpoints POST /api/stepper/{name}/{enable,disable,velocity,stop,alarm_reset} for the unified drive widget -- queued via step_mgr.request_command (serialized on the worker thread, not the request thread). 2.11.2: /api/stepper/instances PUT now normalizes build() (name,ok,error) tuples to {name,ok,error} dicts, matching /api/vfd/instances, so the MOD Drv editor reads results uniformly. 2.11.1: FREEZE FIX -- broadcast() now scrubs NaN/Inf via clean_for_json + json.dumps(allow_nan=False). The tick frame's static_vars field (built post-scrub from the C++ backend, line ~1850) shipped raw NaN for any unfilled MVR static (superheatIn/deltaT/evapTsat init to NaN); default allow_nan=True emitted a bare `NaN` token -> browser JSON.parse rejected the whole frame -> charts froze. Same NaN reached the static-var PUT endpoint as np.float64(nan) in old_value -> 500. Both return sites now clean_for_json'd. 2.11.0: PWM-mode DOs -- pwm_step() each tick; expression DO writes route by mcc.is_pwm (set_pwm_duty as 0..1 duty) else threshold (val>=1.0). 2.10.0: stepper REST endpoints (/api/stepper/{drives,configs,instances,status}) for the MOD Drv editor (stepper library + units, mirrors /api/vfd/*). 2.9.0: STEP: stepper-drive support wired (approach B; reuses vfd_in[]/vfd_out[] with a manager='stepper' tag, NO DLL signature change). StepperManager built/polled alongside vfd_mgr; _vfd_in_vals/_apply_vfd_write route by manager; signal_state + tick frame carry a "stepper" snapshot. 2.8.35: VFD watch/poll list is now refreshed on expression recompile (previously only at boot + VFD-instance save), so a VFD param or #register read newly added to an expression starts polling immediately instead of silently reading 0 until restart. 2.8.34: VFD status-prop ".TORQUE" (also .TQ/.NM) added -- maps to snapshot output_torque (GK3000 0x5006); use the dot-prop form "VFD:Name".TORQUE like .VOLTAGE/.CURRENT/.POWER (the b0.nn keypad form is NOT a 0xF0xx param and does not translate). 2.8.33: startup VFD comms check + idempotent init -- build(do_setup=False) then vfd_mgr.check_drives() probes each drive (identify/verify Modbus reply) and re-applies documented setup params via read-before-write (no EEPROM hammer); GET /api/vfd/health exposes per-drive status for a UI popup; discover_vfd_params no longer lists command tokens (ENABLE/DIR/...) as watch params. 2.8.32: semantic VFD command write-targets in expressions -- "VFD:Name.ENABLE"=1/0, ".RPM"=rpm, ".HZ"=hz, ".DIR"=0/1 (also DIRECTION/REVERSE/STOP/FAULT_RESET) route via vfd_mgr.request_command() -> worker -> controller.enable/disable/set_rpm/set_frequency/set_direction (same logic as the REST buttons), on-change. Raw #regs/params still go to request_write. Both C++ and Python eval paths share _apply_vfd_write(). No DLL-signature change (reuses vfd_out[]); recompile to emit the new command metadata. 2.8.31: VFD comm-speed change -- POST /api/vfd/{name}/baud calls vfd_mgr.change_baud() (stops worker, finds current baud by scan if needed, writes the baud param at the current speed, reopens the PC port at the target, verifies, reverts on failure) and persists baud into vfd_instances.json. Python fallback path now also drains expr_mgr.last_vfd_writes -> request_write (matches the C++ branch). 2.8.30: expression-driven VFD reads/writes wired (approach B) -- vfd_in[] filled from snapshot per cpp_backend.vfd_read_refs and passed to evaluate(); cpp_results['vfd_writes'] drained to vfd_mgr.request_write() on-change (raw #regs skip read-back verify); set_watch_all(discover_vfd_params(expressions.json)) after start_workers at boot + instance rebuild so param/#addr reads get polled. Requires the 18-arg DLL (delete stale compiled/expressions.dll). 2.8.29: VFD serial moved entirely onto per-drive worker threads -- start_workers() is called after build and after instance rebuild; the acquisition loop and the /api/vfd/status endpoint now read snapshot_all() (in-memory, no serial) instead of status_all(), so RS-485 latency no longer stalls the 50 Hz acq/control loop (fixes the periodic stutter that tracked the dongle TX/RX LEDs). REST command endpoints still call the controller directly -- safe because every transaction is serialized by VFDController._io_lock. stop_workers() on shutdown. 2.8.28: VFD support -- new vfd_driver.VFDManager loads three JSON libraries (vfd_drives.json protocol+serial per drive model, vfd_motors.json nameplates, vfd_instances.json binding drive+motor+port) and builds a controller per included instance. REST: GET/PUT /api/vfd/{drives,motors,instances} (+rebuild on instance save), GET /api/vfd/status, POST /api/vfd/{name}/{enable,disable,rpm,direction,fault_reset}. 2.8.27: checklist host arbitration -- one browser can host its checklist for all others (claim/respond/cancel/release endpoints + WS cl_host messages). Live hosts are asked to relinquish (30s expiry denies); disconnected hosts are replaced instantly and hosting auto-releases when the host browser drops. WS hello now carries a per-connection client_id. 2.8.26: silenced the benign Windows-only ConnectionResetError [WinError 10054] tracebacks that the asyncio Proactor transport prints whenever a browser drops its connection (refresh/close/sleep). Only that specific error in that one cleanup callback is swallowed; all other exceptions surface as before. 2.8.25: optional HTTPS — if CFG_DIR/ssl/cert.pem + key.pem exist (e.g. generated with mkcert), uvicorn serves TLS automatically; removes the browser "Not secure" warning and makes remote origins proper secure contexts. 2.8.24: layout endpoints hardened + instrumented — PUT mkdirs the config dir, writes atomically, and returns {ok:false,error} instead of a bare 500; both GET and PUT print one console line per request so a broken remote layout-sync is diagnosable from the server window. 2.8.23: WS clients now receive a {type:hello} message with hardware status on every (re)connect, so button colorization no longer depends on a single boot-time /api/diag fetch that could fail transiently and stick a client in the un-connected look forever. 2.8.22: check events now relay over the WebSocket to ALL clients (type=check_event) -- checklist on one computer marks charts on every computer. New /api/check_events/uncheck removes the event from the logger accumulator and relays the removal. 2.8.21: launch bundle now includes names + charted lists alongside scales (single _viewer_scales.json). 2.8.20: /api/log_viewer/launch now accepts a "scales" map from the browser ({csvCol:{scale,offset,label}}), writes it to LOGS_DIR/_viewer_scales.json, and passes --scales to the viewer so it can render data with the in-app charts' display scale/offset. 2.8.19: POST /api/log_viewer/launch spawns the standalone log_viewer.py app (huge-file chart viewer). New chk.json merge tool: GET /api/chk_merge/candidates lists sessions with chk.json + their embed status; POST /api/chk_merge/{session} streams the events into the CSV's chk_events column with sanity checks (identical = no-op, different = requires force, event times outside CSV range = requires force, active session = refused). Merge is a streaming copy + atomic os.replace, so memory stays flat on multi-GB files.
+__updated__ = "2026-12-09"  # 2.13.51: JOB EXPORT/IMPORT + RUN IN (russ 12/9 'when I click save as for the job it doesn't bring up a file dialog ... add export and import' / 'Run In:MCC_WEB_UNI ... just the directory above config'): GET /api/active_files/export_job[?job=] = one bundle file (sheet + every file's content) for the PC; POST /api/active_files/import_job {bundle, job, overwrite} writes it back into config (renamed for the new job name, never over a file the running job uses, 409 + list before replacing anything else) and records the sheet; GET /api/active_files adds runIn (app folder name). 2.13.50: JOB SHEETS (russ 12/9 'I switched a lot to not_used and it just comes back turned on ... Save as ... save under the current job name'): save_job now writes job_<NAME>.json recording every role's file or null = NOT USED, and only COPIES a role's file to <stem>_<NAME>.json when it is a shared fixed-name file or another job's file (custom names like motor_mixer.json are kept as-is); saving over an existing job is allowed; the pointer remembers the current job. POST /api/active_files/current_job records which job a whole-job switch loaded. 2.13.49: JOB FILES -- NOT USED + RENAME + SAVE-AS (russ 12/9 'switching to "not used" so that I don't copy a file into a job I don't want ... rename the file ... motor_mixer.json' / 'mod_drv just has "save" so does scales so I couldn't even change the name'): a role can be NOT USED (pointer null): it runs with its empty default (no radar/drives/scales...), is skipped by save-as-job, and a plain editor Save for it is refused (409) until a real file is picked; its path points into config/_unused/ which is wiped at every launch. PUT ?file=__unused__ turns a role off (and applies the empty body). GET /api/active_files/empty/{role} gives that empty body. POST /api/active_files/rename {role,from,to} renames one of a role's files on disk (name must keep the role prefix, no overwrite); the pointer follows if it was active. Job-file refusals answer {ok:false,error,detail} so every editor shows the reason. Pairs with app.js 2.1.160, active_files 1.2.0. 2.13.48: SAVE CURRENT SETUP AS A JOB (russ 12/9 'MOD Drives and RADAR ... I don't use any of that on the mix rig, but I use a scale ... it needs to be loaded with that local file'): POST /api/active_files/save_job {job} writes EVERY role (config, expressions, pid, scales, motors, pico, radar, logic, math, script, vfd/stepper/brushed libraries+instances) to <stem>_<JOB>.json from what is running now (a role with no file gets its live/empty default, so e.g. the MIX job explicitly has NO radar/drive instances) and makes them all active -- a job is then a COMPLETE set and a whole-job switch moves every role, so one rig's radar/drives/scales can no longer leak into the other. 2.13.47: ACTIVE JOB FILES (russ 12/9 'I need it to use the last one loaded, so I can load config_MIX or config_MVR and expressions_MIX or expressions_MVR'): every job-specific config role (config, expressions, pid, scales, script, motors, pico, radar, logic, math, vfd/stepper/brushed libraries+instances) resolves through server/active_files.py + the machine-local pointer config/active_files.json instead of a fixed name. Every role PUT takes ?file=<name>.json: the body is written to THAT file, which becomes the role's active file (every later Save writes back to it, every launch opens it). GET /api/active_files lists roles/active/candidates/job suffixes for the Job Files panel. No pointer = the old fixed names. An expressions save that SWITCHES files never takes the identical-content short-circuit (the running DLL came from the other file). Pairs with app.js 2.1.158, expr_to_cpp 3.9.1 (pid_file=), vfd/stepper/brushed driver names map. Prev 2.13.46: CHART BACKFILL (russ 12/3 'F5 loses the running charts... keep the data on the pi and serve the current trace buffer'): POST /api/history serves the ACTIVE session CSV's recent samples (tail-read backward, stride-decimated, selector->column mapping via the logger's name_for; gvar_/bvar_/friendly ai-tc-do-expr/pid<i>_out/scale<i>; ctr/dopin/math return null) + t0_wall (log start) so every browser seeds the SAME traces on the LOG's clock -- F5/phone no longer restart traces; 'start a new log' stays the only way to zero. Logger's 1 MB buffer is flushed before the read. Pairs with app.js 2.1.157. Prev 2.13.45: BRUSHED DC DRIVES (russ 11/30: 'put this into the main MVR system for assignment ... add Brushed ... deal with motor 1 or 2 on the same com port'): new server/brushed_driver.py (Sabertooth 2x32 plain text over USB; one serial BUS per port shared by per-channel instances, one worker thread per bus) wired as a third drive family beside VFD and Stepper -- BrushedManager at boot, brushed_motors.json / brushed_instances.json, REST /api/brushed/{drives,configs,instances,status} + /api/brushed/{name}/{enable,disable,speed,stop}, expression token "BRUSH:Name.SPEED" = pct (-100..100) / .ENABLE / .STOP and status reads .SPEED/.CURRENT/.VOLTAGE/.TEMP/.ENABLED/.RUNNING/.FAULT through the existing vfd_in[]/vfd_out[] arrays tagged manager='brushed' (NO DLL signature change), "brushed" in signal_state and the tick frame. Outputs are zeroed on connect, rebuild and shutdown because the Sabertooth has no serial timeout. Pairs with expr_engine 2.8.0, expr_to_cpp 3.9.0, app.js 2.1.145. Prev 2.13.44: RADAR LEVEL (russ 11/17: 80GHz Modbus radar goes on the rig; level calibration next): new server/radar_level.py 1.0.0 polls the transmitter (slave 1, 9600 N81, FC03 reg 0x0000 = distance mm) on its own thread and stamps BY NAME into expression statics -- radarDistMM (last GOOD distance; a lost-echo 3000 clamp is HELD OVER, never published), radarAgeS (s since last good), radarOK (fresh+valid flag) -- right after the Pico stamp, so dashboard/charts/CSV get them for free. mm->mL calibration (radarZeroMM/radarMlPerMM/radarRefML) and the LEVEL SOURCE SELECT (levelSrcSel: 0 = tank-gauge reed stick AI6 decode, 1 = radar) live in SensorMux/Setpoints, visible and live-tunable. Config config/radar_level.json (GET/PUT /api/radar, GET /api/radar/status, GET /api/radar/ports); set the port by-id on the Pi (other RS485 adapters: stepper 38400, VFD -- generic FTDI/CH340 VIDs can't be told apart; "auto" probes with one harmless FC03 read, bench only). /api/diag carries a radar block. Pairs with app.js 2.1.131 (Radar editor) + expressions radar statics. Prev 2.13.43: PICO PULSE COUNTERS (russ 11/16: four flow meters, the E-1608 has one counter): new server/pico_counter.py 1.0.0 keeps the MCC-CTR4 Pico (pi_port/pico_ctr4, hard-IRQ counting) open on USB serial, polls it at pollMs, and turns the monotonic totals into hz (delta/window, 1/period at low flow, 0 when the Pico reports stale), rate = (hz+hzOffset)*60/pulsesPerUnit (SMWF-0420A: 3000 p/L, +3 Hz) and a reboot-proof total; values are STAMPED BY NAME into expression statics (rateStatic/totalStatic) right after the E-TC DIN stamp -- no DLL-signature change, and dashboard/charts/CSV gvar_ columns get them for free. Config per machine in config/pico_counters.json (GET/PUT /api/pico, GET /api/pico/status, GET /api/pico/ports, POST /api/pico/zero {ch?}); /api/diag carries a pico block; shutdown stops the thread. Pairs with app.js 2.1.130 (Counters editor) + expressions picoRate0..3/picoTotal0..3. Prev 2.13.42: BAROMETER ON THE DASHBOARD + 10 s CADENCE (russ 11/16, sensor live at 0x76): _baro_task now reads every _BARO_PERIOD_S=10 s (was 2 s) and stamps THREE statics each pass -- atmPressRef (EMA, alpha 0.3 => ~30 s settle; a weather front moving the whole rig is followed within a minute), plus NEW baroPsi (latest raw reading) and baroTempC (sensor temperature) for staticvar dashboard widgets (expressions Setpoints declares them; a tree without them just skips the stamp). Sensor-lost threshold rescaled to the new period (30 misses = 5 min). Pairs with app.js 2.1.128 (Zero dialog: Barometer panel with one-click balance of the vessel PTs to baro psia and all TCs to baro degC). Prev 2.13.41: BMP388/390 LIVE BAROMETER (russ 11/11: 'the ambient reading this start was way too low so we can't use the rig's transducers' -- BMP388 on the Pi's I2C arrives Monday). New server/bmp388.py driver (Bosch floating-point compensation, probe 0x77/0x76 on /dev/i2c-1); _baro_task polls 0.5 Hz, slow-EMAs, sanity-bands 13..16 psia, and stamps atmPressRef continuously; machineSite persistence unchanged. No sensor = silent no-op (operator prompt / Set Ambient in charge). /api/diag carries baro_chip/psi/temp/err. Pairs with expressions d7795c8 (auto capture removed) + UI 2.1.126 (mandatory run-start ambient prompt). Prev 2.13.40: MACHINE SITE restore-race fix (both windows): (a) recompile swaps call _site_reseed() immediately; (b) _machine_site_task polls at 2s for its first ~90s because acquisition start re-inits the DLL statics AFTER the boot _load_machine_site(), wiping the reference until the first poll (journal 11/5: loaded 12:47:11, restored 12:48:11). -- a recompile (expression/PID/scales save) resets statics to file defaults, zeroing atmPressRef, and only the 60s _machine_site_task would restore it. If RUN started inside that window (russ 11/5: Save -> RUN 6s later) the expressions' provisional run-start capture legitimately fired on the SEALED rig (vent closed, residual pressure 14.58 vs the barometer-set 14.386) and the task then SAVED the bad value as a 'weather change', clobbering the Set Ambient reference. Every cpp_backend swap now calls _site_reseed() immediately, so the persisted site reference is back in the statics before the next tick and the provisional window (atmPressRef<=0) can never open on a recompile. Prev 2.13.39: MACHINE SITE persistence -- the MVR static atmPressRef (the measured atmospheric reference the blower suction floor is relative to, captured by BlowerControl during a long idle) now survives restarts and recompiles in config/machineSite.json: loaded into the static at boot, saved whenever it changes (ANY direction -- weather and altitude are legitimate, so no monotonic guard), restored only if a statics reset zeroes it. Russ 11/4: 'the rig is taken to Denver ... it reads the atmospheric press ... and changes the floor to that Denver value -- it adapts to its environment'. Prev 2.13.38: WS hello carries the active log-SESSION name (self-healing session badge). The one-shot {"type":"session"} broadcast fires at acq start, which since 2.13.35 acq-at-boot happens with ZERO clients connected -- any browser joining later never learned the session name and the top-bar badge next to the versions strip showed blank (visible only as a reconnect race; russ 10/27 "did something disappear off the top menu bar"). Pairs with app.js 2.1.117. Prev 2.13.37: WS LATEST-FRAME-WINS senders + dopin[] (russ 10/6: indicators lagged the DO bits by seconds). broadcast() previously awaited send_text per client inline: one slow link (Cloudflare tunnel, busy kiosk) backpressured the whole fan-out and stale tick frames queued in transport buffers -- the UI matched the logic, just seconds late, drifting later. Now each client gets a sender task + tiny mailbox: tick frames REPLACE the pending one (only the freshest is ever in flight; a slow link shows fresh data at whatever rate it can carry), non-tick messages (hello/disk_alert/check_event/cl_host/console) queue in order and are never dropped; broadcast() just fills mailboxes (no awaits -- acq tick jitter from WS fan-out is gone). _ws_send_to routes through the same mailbox. Plus dopin[]: tick frame carries the ACTUAL logical pin state for PWM DOs (mcc_bridge 2.6.7 pwm_pin_states; non-PWM channels mirror do[]) so charts/indicators can plot the real valve/heater switching (app.js 2.1.116 'pin' signal kind) instead of the duty. Pairs with app.js 2.1.116 (tick coalescing client-side too). Prev 2.13.36: viewer bundle carries chart series COLORS (app.js 2.1.114 collects; bokeh_viewer 1.1.0 renders with the app-chart colors + legend). Prev 2.13.35: ACQ AT BOOT -- acquisition no longer waits for the first browser connection (headless restarts sat with open hardware, no ticks, no control eval and a 0-byte log until a UI happened to connect: 9/4, 9/11 x2). Safe: restarts land IDLE + DO safe-init; WS-connect start kept as fallback. Prev 2.13.34: LOCAL VIEWER -- the Viewer button opens the log viewer on the CLICKING computer: POST /api/log_viewer/launch {bundle_only:true} just writes the scales bundle; the browser then invokes the mccviewer: protocol (register once per computer with tools/register_viewer_protocol.bat) whose handler server/viewer_local_launch.py downloads the active-or-newest session over the /api/logs endpoints (sessions now report the ACTIVE session too; new GET /api/logs/viewer_scales) and runs log_viewer.py locally. Rig-screen launch stays available (menu entry, no bundle_only). Prev 2.13.33: log-viewer RIG DISPLAY ATTACH -- the systemd service has no display env, so the Tk viewer died with "no $DISPLAY" (russ 9/11). On Linux the launch now borrows the kiosk session's Xauthority (sudo cp to an mvr-owned copy) and sets DISPLAY=:0, so the viewer opens on the rig touchscreen. Prev 2.13.32: POST /api/totals/reset -- legitimate lifetime-totals reset: archives to machineTotals_<date>_<time>.json then zeroes guard baseline + statics + file together (no server stop needed; the monotonic guard accepts it because its own reference updates). Pairs with app.js 2.1.109 Reset Totals button. Prev 2.13.31: SD/DISK SPACE GUARD -- logs volume checked 1/min; >=90% broadcasts {type:disk_alert} to every browser (and in the WS hello) forcing a decision on any one computer: download closed sessions (GET /api/logs/sessions + /api/logs/download/{session}/{fname}) then delete, or POST /api/logs/prune (oldest-first to target_pct 85, {all:true} = every closed session; the ACTIVE session is never touched). Space recovery clears the modal on ALL watchers. Born of 9/7: a 14GB full-rate log filled the card, the logger died mid-run. Pairs with app.js 2.1.108. Prev 2.13.30: SHARED CHECKLIST LIBRARY -- config/checklists/ (GET /api/checklists list + GET/PUT/DELETE /api/checklists/{name}, text in JSON {"text"}); any browser that loads a checklist .txt locally auto-publishes it, every other computer pulls it with one click (checklist_widget 1.20.0 Shared button) -- no more hand-copying the file between computers. GETs open, PUT/DELETE control-only via the mutating-verb middleware. Prev 2.13.28: SHARED LAYOUT LIBRARY -- named layouts in config/layouts/ (GET /api/layouts list + GET/PUT/DELETE /api/layouts/{name}); any visitor incl. view-only can browse+load (GETs are open, applying is local), publish/delete stay control-only via the existing mutating-verb middleware. Last-used localStorage + first-time default unchanged. Pairs with app.js 2.1.105 (Layouts menu). Prev 2.13.27: POST /api/server/restart (config-page button) -- detached sudo systemctl restart. Prev 2.13.26: MACHINE LIFETIME TOTALS -- energyKWh/energyProdL persist in config/machineTotals.json (loaded at boot, saved 1/min atomically); monotonic guard restores on any statics wipe; only editing the file (server stopped) resets. Pairs with PowerMeter resetEnergyCalcs neutered. Prev 2.13.25: OWNER_EMAILS baked in (russ@keensystems.com) -- unconditional control, immune to config/list accidents. Prev 2.13.24: CONTROL ALLOWLIST (config controlUsers): when non-empty, only those Access identities control -- everyone else who authenticates is view-only automatically (pair with an Access policy of Everyone + one-time PIN for a public view-only dashboard). Prev 2.13.23: VIEW-ONLY accounts (config viewOnlyUsers, matched against Cf-Access-Authenticated-User-Email -- 403 on mutating /api calls + readonly flag in WS hello) and SERVER DEFAULT LAYOUT (GET/PUT /api/layout/default; fresh browsers apply it automatically). Prev 2.13.22: corrupt expression libs are QUARANTINED on load failure (renamed .corrupt -> staleness check recompiles) instead of silently running the python evaluator forever. Prev 2.13.21: SYSTEMD WATCHDOG (Type=notify/WatchdogSec=30): pet only while acq ticks advance and DO writes are not stuck failing (bridge 2.6.4 streak) -- crash, hang, or wedged handles all trigger restart; BOOT-TIME hardware safe-init opens the DAQs and drives all DOs OFF at server start (no client needed -- an unattended reboot could otherwise leave the E-1608 heater DO latched from before). Prev 2.13.20: SAFETY -- acquisition runs headless once started (no cancel on zero clients), open() made idempotent (bridge 2.6.3), and acq-loop shutdown drives all DOs OFF. Root-caused from the 7/24 400C superheat runaway: browser bounce -> task cancel with outputs frozen -> re-open on live uldaq handles -> every write "Invalid device handle" for 5 min. Prev 2.13.19: have_hw flag (mcculw OR uldaq) in WS hello + /api/diag -- on the Pi HAVE_MCCULW is False so hwReady never latched and DO buttons sat in the not-connected color forever. Prev 2.13.18: /api/ui/keyboard now toggles the NATIVE squeekboard via DBus SetVisible (any seat user) -- wvkbd retired; squeekboard was innocent all along (it rendered BEHIND the compositor-fullscreen kiosk; the --app-window kiosk fixed the layering). Prev 2.13.17: POST /api/ui/keyboard -- toggles wvkbd (SIGRTMIN via sudo pkill) on the rig display for the keyboardless kiosk; pairs with app.js 2.1.93 top-bar OSK button. wvkbd chosen over squeekboard (which never rendered on labwc despite full protocol support). Prev 2.13.16: POST /api/ui/close -- closes the kiosk chromium on the server machine (pkill scoped to localhost:8000 cmdlines; Linux only) so a keyboardless rig display has an on-screen exit. Pairs with app.js 2.1.92 Close UI button. Prev 2.13.15: LATE-HARDWARE RETRY in acq_loop -- configured DAQs missing at open() are re-discovered every ~10s off-thread (mcc_bridge 2.6.1 reopen_missing): power the boards up AFTER the server and they get picked up live (E-1608 DO safe-init + counter clears, E-TC DIN config included). Prev 2.13.14: ECO LOGGING mode -- config.json logMode "eco" decimates session logging to logHz (default 1 Hz) with daily-rotated files (session_YYYYMMDD.csv) and logRetainDays pruning; logMode "full" (default) keeps the historical every-tick single-file behavior. For self-hosted rigs (Raspberry Pi on SD/limited storage). Pairs with logger.py 2.4.0 + app_models 2.5.0 + app.js Logging section in the config editor. Prev 2.13.13: config.json participates in DLL staleness -- the compiled DLL binds channel NAMES to slot numbers at compile time, so a config rename/swap requires a recompile even with identical expressions (rig 7/24: demister channel swap left the running DLL reading the pulled-high flood input as DemisterWater -> phantom wet). Boot should_recompile now compares CFG_PATH too, and the 2.13.11 no-change save short-circuit refuses to skip when config.json is newer than the loaded DLL. Prev 2.13.12: RASPBERRY PI / LINUX PORT -- DLL_EXT (.dll on nt, .so elsewhere) generalizes every versioned-lib glob/name; compile_cpp grows a posix g++ branch (-O2 -shared -fPIC -> .so); expr_to_cpp 3.8.2 emits a portable EXPORT macro (#ifdef _WIN32); mcc_bridge 2.6.0 adds full E-1608 uldaq parity (Ethernet discovery by product name, AI/AO/DO/CTR) so the same tree runs on a Pi 4B; FreeLibrary already self-gated (hasattr windll). Deployment kit in pi_port/ (install.sh, systemd unit, bench_daq_test.py, PI_SETUP.md). Windows behavior byte-identical -- all new paths guarded by os.name / HAVE_ULDAQ. Prev 2.13.11: NO-CHANGE expression save short-circuit -- PUT /api/expressions compares the incoming body to the on-disk expressions.json (canonical JSON) and, when identical with a compiled backend in control, returns {ok,unchanged,version} WITHOUT recompiling: the Expr version no longer ticks up on a no-op Save, and the live statics (learned feedBaseLpm, energy totals, user-tweaked setpoints) survive instead of resetting to file defaults. Prev 2.13.10: /api/diag carries expr_dll (DLL_VERSION, the versioned-DLL compile counter seeded from the highest expressions_vN.dll at boot and incremented on every successful save/compile) so the UI versions strip shows "Expr N"; pairs with app.js 2.1.84. Prev 2.13.9: /api/logs/close accepts {reset_t0} -> the new session logs RELATIVE time (SessionLogger t_zero, t column starts ~0; embedded check events shifted to match). Pairs with app.js 2.1.83 (chart clock reset). Prev 2.13.8: /api/logs/close accepts {name} -- the new session directory takes the given name (sanitized to [A-Za-z0-9_-], 64 chars; empty -> timestamp convention; existing name -> timestamp appended). Pairs with app.js 2.1.82 (Start New Log name prompt). Prev 2.13.7: POST /api/zero_tc -- zero/balance THERMOCOUPLE offsets like zero_ai: average the offset-applied readings (2Hz off-thread via asyncio.to_thread so the event loop + acq cadence are not disturbed), set offset -= (avg - balance_to_value), persist config. Positional indices over get_all_thermocouples (enabled boards), NaN (open-circuit) samples skipped. Pairs with app.js 2.1.80 (TCs in the Zero dialog). Prev 2.13.6: INSTALLED-TARGET FIX -- boot no longer drops to the python expression engine when the recompile fails: it loads the newest existing DLL instead (warning logged). On PyInstaller targets with no MSVC the staleness signal is usually a LIE (onefile extraction scrambles bundled mtimes so expressions.json looks newer than the DLL it was built with); the shipped DLL + its matching expr_metadata.json are self-consistent. Pairs with build_installer.bat/installer.spec/installer.py now shipping compiled/. Prev 2.13.5: expression save ALWAYS attempts the C++ recompile -- the old gate (USE_CPP or cpp_backend) meant one failed compile dropped the app to python and every later save SKIPPED the compile (no recovery without a server restart). A successful compile now swaps back to C++ automatically; put_pid/put_scales reload-failure paths KEEP the old DLL in control instead of nulling the backend. Prev 2.13.4: SAFETY -- expression save/recompile no longer stops the control. PUT /api/expressions now compiles the NEW versioned DLL while the OLD backend keeps ticking, then swaps the pointer atomically and frees the old DLL 2s later on a daemon thread (in-flight ticks finish on the old object). The old order (disable backend -> FreeLibrary -> compile -> reload) dropped control for the whole MSVC compile: python fallback ran the new expressions with fresh statics (all-relays-on burp), PWM DO lines froze mid-cycle (active-low board = heaters POWERED), and FreeLibrary on in-use code intermittently killed the acquisition thread (control dead until manual restart, relays stuck). Failure paths now KEEP the previous DLL in control and return ok:false instead of falling back to python. Same compile-first pattern put_pid/put_scales already used. Prev 2.13.3: PID values reach expressions -- pid_vals is now STRIDE 4 per loop [out,err,pv,sp] built with the CORRECT telemetry keys (was tel.get('output'), a key that does not exist -> all zeros). Pairs with expr_to_cpp 3.8.0 ("PID:Name" + .OUT/.ERR/.PV/.SP). Prev 2.13.2: DOReq/BuzzStart active_high Optional[bool]=None -> bridge derives the channel Invert (buttons/boot send logical only); pad_board_channels at boot + GET/PUT /api/config so all physical pins always show. Prev 2.13.1: DO INVERT honored -- expression DO writes call set_do without a hardcoded active_high so the channel's configured `invert` (DigitalOutCfg) applies; pairs with mcc_bridge 2.5.0 (pwm_step + logical-OFF safe state at open). Prev 2.13.0: E-TC DIGITAL INPUTS -- mcc.read_etc_dins() (DIO bits as inputs, mcculw d_bit_in / uldaq dio.d_bit_in) read at the TC cadence and stamped into their named static vars before evaluate(), so a High-Level float switch muxes as static.dinEvapHigh -> yEvapHigh. Pairs with app_models 2.4.0 + mcc_bridge 2.4.0. Prev 2.12.2: GET/PUT /api/config now run the counter migration, so the UI sees + persists the first-class CTR structure (legacy counter-on-AI moved to board.counters[], AI slot kept as spare) instead of showing the counter as an analog. Prev 2.12.1: FIX stale-DLL load -- should_recompile_cpp_expressions() now compares expressions/pid/scales + the base DLL + metadata against the LATEST VERSIONED DLL the loader actually picks (was comparing only the base, so a manually-rebuilt base masked a stale high-numbered versioned DLL -> the app loaded a DLL whose statics mismatched the current metadata). Also seed DLL_VERSION from the highest existing versioned DLL so a rebuild increments ABOVE it. Prev 2.12.0: SYSTEM-TIME for expression timing -- the server stamps the monotonic clock (ms) into static.sysMs each tick (both backends, before evaluate) so expressions compute their REAL delta-time (static.dtReal) from it instead of the nominal tick period (timeIncSec). Accurate timers/integrals/windows; sim stays simSpeed-accelerated (dtReal*simSpeed). Also: CTR first-class counter input (ctr[] in the 19-arg DLL, read_counters, "CTR:Name"), tick frame carries "ctr". Prev 2.11.10: DRIVE WRITE RATE-LIMIT -- continuous setpoints (VFD RPM/HZ, stepper VELOCITY) now deadband + rate-limit per drive.token at wall-clock time (_DRIVE_MIN_INTERVAL 0.25s, _DRIVE_DEADBAND) in _apply_vfd_write. The blower/feed PI output dithers every tick (3992->3990->3987...), and the on-change dedup only matched EXACT values, so a fresh Modbus command was queued at the 100-160Hz tick rate (worse in sim accel) -> the worker queue overflowed (request_command False -> "NOT delivered" spam) and the serial bus lagged badly. Now negligible changes are skipped and a meaningful change is sent at most ~4x/sec per drive; discrete commands (ENABLE/DIR/STOP/...) are NOT rate-limited. Wall-clock timing so sim time-acceleration doesn't change the send rate. _drive_write_time cache cleared on rebuild. 2.11.9: SIM DRY-RUN -- when simEnable=1 and simDriveHW=0 (default), the real relays/heaters/valves (DO/AO PWM), VFD and stepper are NOT actuated (pwm_step skipped, set_do/set_ao/set_pwm_duty gated, _apply_vfd_write early-returns); do[]/ao[] still reflect commands for the UI and the sim reads the command statics, so the closed loop is unaffected. simDriveHW=1 = hardware-in-the-loop. 2.11.8: frame do[] always carries the raw commanded value (PWM duty), so PWM heater indicators read on at ANY partial duty -- previously a partial duty (0.84/0.5) was thresholded to 0 unless the hardware PWM dict existed (is_pwm), which it doesn't when no E-1608 is open (simulating) -> heater indicators looked off below full duty. 2.11.7: session CSV header now uses friendly channel/expression names (EvapPress, MakeupHtr, FeedTemp, MakeupControl, ...) instead of ai0/ao0/do0/tc0/expr0 -- _collect_log_col_names() feeds SessionLogger(col_names=...). 2.11.6: POST /api/stepper/{name}/zero_position (drive widget Reset zeroes the step count). 2.11.5: stepper re-trigger safety in _apply_vfd_write -- a stepper STOP/disable now drops the cached VELOCITY so a re-run re-sends + re-fires the move instead of being deduped (a stepper velocity is a trigger, not a held register). Pairs with FeedwaterControl rewritten to velocity-as-level. 2.11.4: drive-write robustness -- _apply_vfd_write warns ONCE when an expression drive command isn't delivered (worker not running), and _clear_drive_write_cache('stepper') drops stale on-change history on stepper rebuild so a re-connected drive actually gets re-sent the commands that start it (fixes 'expression runs but stepper does nothing, no debug'). 2.11.3: manual stepper control endpoints POST /api/stepper/{name}/{enable,disable,velocity,stop,alarm_reset} for the unified drive widget -- queued via step_mgr.request_command (serialized on the worker thread, not the request thread). 2.11.2: /api/stepper/instances PUT now normalizes build() (name,ok,error) tuples to {name,ok,error} dicts, matching /api/vfd/instances, so the MOD Drv editor reads results uniformly. 2.11.1: FREEZE FIX -- broadcast() now scrubs NaN/Inf via clean_for_json + json.dumps(allow_nan=False). The tick frame's static_vars field (built post-scrub from the C++ backend, line ~1850) shipped raw NaN for any unfilled MVR static (superheatIn/deltaT/evapTsat init to NaN); default allow_nan=True emitted a bare `NaN` token -> browser JSON.parse rejected the whole frame -> charts froze. Same NaN reached the static-var PUT endpoint as np.float64(nan) in old_value -> 500. Both return sites now clean_for_json'd. 2.11.0: PWM-mode DOs -- pwm_step() each tick; expression DO writes route by mcc.is_pwm (set_pwm_duty as 0..1 duty) else threshold (val>=1.0). 2.10.0: stepper REST endpoints (/api/stepper/{drives,configs,instances,status}) for the MOD Drv editor (stepper library + units, mirrors /api/vfd/*). 2.9.0: STEP: stepper-drive support wired (approach B; reuses vfd_in[]/vfd_out[] with a manager='stepper' tag, NO DLL signature change). StepperManager built/polled alongside vfd_mgr; _vfd_in_vals/_apply_vfd_write route by manager; signal_state + tick frame carry a "stepper" snapshot. 2.8.35: VFD watch/poll list is now refreshed on expression recompile (previously only at boot + VFD-instance save), so a VFD param or #register read newly added to an expression starts polling immediately instead of silently reading 0 until restart. 2.8.34: VFD status-prop ".TORQUE" (also .TQ/.NM) added -- maps to snapshot output_torque (GK3000 0x5006); use the dot-prop form "VFD:Name".TORQUE like .VOLTAGE/.CURRENT/.POWER (the b0.nn keypad form is NOT a 0xF0xx param and does not translate). 2.8.33: startup VFD comms check + idempotent init -- build(do_setup=False) then vfd_mgr.check_drives() probes each drive (identify/verify Modbus reply) and re-applies documented setup params via read-before-write (no EEPROM hammer); GET /api/vfd/health exposes per-drive status for a UI popup; discover_vfd_params no longer lists command tokens (ENABLE/DIR/...) as watch params. 2.8.32: semantic VFD command write-targets in expressions -- "VFD:Name.ENABLE"=1/0, ".RPM"=rpm, ".HZ"=hz, ".DIR"=0/1 (also DIRECTION/REVERSE/STOP/FAULT_RESET) route via vfd_mgr.request_command() -> worker -> controller.enable/disable/set_rpm/set_frequency/set_direction (same logic as the REST buttons), on-change. Raw #regs/params still go to request_write. Both C++ and Python eval paths share _apply_vfd_write(). No DLL-signature change (reuses vfd_out[]); recompile to emit the new command metadata. 2.8.31: VFD comm-speed change -- POST /api/vfd/{name}/baud calls vfd_mgr.change_baud() (stops worker, finds current baud by scan if needed, writes the baud param at the current speed, reopens the PC port at the target, verifies, reverts on failure) and persists baud into vfd_instances.json. Python fallback path now also drains expr_mgr.last_vfd_writes -> request_write (matches the C++ branch). 2.8.30: expression-driven VFD reads/writes wired (approach B) -- vfd_in[] filled from snapshot per cpp_backend.vfd_read_refs and passed to evaluate(); cpp_results['vfd_writes'] drained to vfd_mgr.request_write() on-change (raw #regs skip read-back verify); set_watch_all(discover_vfd_params(expressions.json)) after start_workers at boot + instance rebuild so param/#addr reads get polled. Requires the 18-arg DLL (delete stale compiled/expressions.dll). 2.8.29: VFD serial moved entirely onto per-drive worker threads -- start_workers() is called after build and after instance rebuild; the acquisition loop and the /api/vfd/status endpoint now read snapshot_all() (in-memory, no serial) instead of status_all(), so RS-485 latency no longer stalls the 50 Hz acq/control loop (fixes the periodic stutter that tracked the dongle TX/RX LEDs). REST command endpoints still call the controller directly -- safe because every transaction is serialized by VFDController._io_lock. stop_workers() on shutdown. 2.8.28: VFD support -- new vfd_driver.VFDManager loads three JSON libraries (vfd_drives.json protocol+serial per drive model, vfd_motors.json nameplates, vfd_instances.json binding drive+motor+port) and builds a controller per included instance. REST: GET/PUT /api/vfd/{drives,motors,instances} (+rebuild on instance save), GET /api/vfd/status, POST /api/vfd/{name}/{enable,disable,rpm,direction,fault_reset}. 2.8.27: checklist host arbitration -- one browser can host its checklist for all others (claim/respond/cancel/release endpoints + WS cl_host messages). Live hosts are asked to relinquish (30s expiry denies); disconnected hosts are replaced instantly and hosting auto-releases when the host browser drops. WS hello now carries a per-connection client_id. 2.8.26: silenced the benign Windows-only ConnectionResetError [WinError 10054] tracebacks that the asyncio Proactor transport prints whenever a browser drops its connection (refresh/close/sleep). Only that specific error in that one cleanup callback is swallowed; all other exceptions surface as before. 2.8.25: optional HTTPS — if CFG_DIR/ssl/cert.pem + key.pem exist (e.g. generated with mkcert), uvicorn serves TLS automatically; removes the browser "Not secure" warning and makes remote origins proper secure contexts. 2.8.24: layout endpoints hardened + instrumented — PUT mkdirs the config dir, writes atomically, and returns {ok:false,error} instead of a bare 500; both GET and PUT print one console line per request so a broken remote layout-sync is diagnosable from the server window. 2.8.23: WS clients now receive a {type:hello} message with hardware status on every (re)connect, so button colorization no longer depends on a single boot-time /api/diag fetch that could fail transiently and stick a client in the un-connected look forever. 2.8.22: check events now relay over the WebSocket to ALL clients (type=check_event) -- checklist on one computer marks charts on every computer. New /api/check_events/uncheck removes the event from the logger accumulator and relays the removal. 2.8.21: launch bundle now includes names + charted lists alongside scales (single _viewer_scales.json). 2.8.20: /api/log_viewer/launch now accepts a "scales" map from the browser ({csvCol:{scale,offset,label}}), writes it to LOGS_DIR/_viewer_scales.json, and passes --scales to the viewer so it can render data with the in-app charts' display scale/offset. 2.8.19: POST /api/log_viewer/launch spawns the standalone log_viewer.py app (huge-file chart viewer). New chk.json merge tool: GET /api/chk_merge/candidates lists sessions with chk.json + their embed status; POST /api/chk_merge/{session} streams the events into the CSV's chk_events column with sanity checks (identical = no-op, different = requires force, event times outside CSV range = requires force, active session = refused). Merge is a streaming copy + atomic os.replace, so memory stays flat on multi-GB files.
 import csv  # used by the chk-merge helpers below
 SERVER_VERSION = __version__  # Versioned DLL files for hot-reload during critical tests!
 
@@ -406,6 +406,24 @@ print(f"[MCC-Hub] ROOT={ROOT}")
 print(f"[MCC-Hub] CFG_DIR={CFG_DIR} exists={CFG_DIR.exists()}")
 print(f"[MCC-Hub] WEB_DIR={WEB_DIR} exists={WEB_DIR.exists()}")
 print(f"[MCC-Hub] LOGS_DIR={LOGS_DIR} exists={LOGS_DIR.exists()}")
+
+# 2.13.47: ACTIVE JOB FILES -- each config role resolves through the pointer
+# config/active_files.json (missing = the legacy fixed names).
+from active_files import ActiveFiles, ROLES as ACTIVE_ROLES
+active_files = ActiveFiles(CFG_DIR)
+active_files.reset_unused_dir()   # not-used roles always launch from empty defaults
+for _r in ACTIVE_ROLES:
+    if active_files.is_unused(_r):
+        print(f"[MCC-Hub] active {_r} file: NOT USED")
+    elif active_files.name(_r) != ACTIVE_ROLES[_r][0]:
+        print(f"[MCC-Hub] active {_r} file: {active_files.name(_r)}")
+
+def _drive_names(*roles):
+    """legacy file name -> active file name, for the drive managers."""
+    return {ACTIVE_ROLES[r][0]: active_files.name(r) for r in roles}
+_VFD_ROLES = ("vfd_drives", "vfd_motors", "vfd_instances")
+_STEP_ROLES = ("stepper_configs", "stepper_instances")
+_BRUSH_ROLES = ("brushed_motors", "brushed_instances")
 
 # Ensure web dir so StaticFiles won't explode on first run
 if not WEB_DIR.exists():
@@ -761,20 +779,21 @@ class AOReq(BaseModel):
     volts: float
 
 # ---------- Load config/PID/script ----------
-CFG_PATH    = CFG_DIR/"config.json"
-PID_PATH    = CFG_DIR/"pid.json"
-SCRIPT_PATH = CFG_DIR/"script.json"
-SCALES_PATH = CFG_DIR/"scales.json"
-VFD_DRIVES_PATH    = CFG_DIR / "vfd_drives.json"
-VFD_MOTORS_PATH    = CFG_DIR / "vfd_motors.json"
-VFD_INSTANCES_PATH = CFG_DIR / "vfd_instances.json"
+CFG_PATH    = active_files.path("config")
+PID_PATH    = active_files.path("pid")
+SCRIPT_PATH = active_files.path("script")
+SCALES_PATH = active_files.path("scales")
+EXPR_PATH   = active_files.path("expressions")
+VFD_DRIVES_PATH    = active_files.path("vfd_drives")
+VFD_MOTORS_PATH    = active_files.path("vfd_motors")
+VFD_INSTANCES_PATH = active_files.path("vfd_instances")
 
 # VFD manager (config-driven; loads the three JSON libraries and builds a
 # controller per included instance). Built lazily after the app starts.
 vfd_mgr = None
 if _HAVE_VFD:
     try:
-        vfd_mgr = VFDManager(CFG_DIR)
+        vfd_mgr = VFDManager(CFG_DIR, names=_drive_names(*_VFD_ROLES))
         vfd_mgr.load_files()
         vfd_mgr.build(connect=True, do_setup=False)
         print(f"[MCC-Hub] VFD instances built: {len(vfd_mgr.controllers)}")
@@ -797,7 +816,7 @@ if _HAVE_VFD:
         try:
             import json as _json
             from vfd_driver import discover_vfd_params
-            _exprs = _json.load(open(str(CFG_DIR / "expressions.json"))).get("expressions", [])
+            _exprs = _json.load(open(str(EXPR_PATH))).get("expressions", [])
             vfd_mgr.set_watch_all(discover_vfd_params(_exprs))
             print(f"[MCC-Hub] VFD watch list set for {len(_exprs)} expressions")
         except Exception as _e:
@@ -810,7 +829,7 @@ if _HAVE_VFD:
 step_mgr = None
 try:
     from stepper_driver import StepperManager
-    step_mgr = StepperManager(CFG_DIR)
+    step_mgr = StepperManager(CFG_DIR, names=_drive_names(*_STEP_ROLES))
     step_mgr.load_files()
     step_mgr.build(connect=True, do_setup=True)
     step_mgr.start_workers()
@@ -825,7 +844,7 @@ except Exception as _e:
 brushed_mgr = None
 try:
     from brushed_driver import BrushedManager
-    brushed_mgr = BrushedManager(CFG_DIR)
+    brushed_mgr = BrushedManager(CFG_DIR, names=_drive_names(*_BRUSH_ROLES))
     brushed_mgr.load_files()
     brushed_mgr.build(connect=True, do_setup=True)
     brushed_mgr.start_workers()
@@ -1075,7 +1094,7 @@ if app_cfg.boards1608:
         print(f"[DEBUG] E-1608 board {i}: boardNum={board.boardNum}, enabled={board.enabled}, AI={len(board.analogs)}, DO={len(board.digitalOutputs)}, AO={len(board.analogOutputs)}")
 pid_file = _load_json_model(PID_PATH, PIDFile)
 script_file = _load_json_model(SCRIPT_PATH, ScriptFile)
-MOTOR_PATH = CFG_DIR / "motor.json"
+MOTOR_PATH = active_files.path("motors")
 motor_file = _load_json_model(MOTOR_PATH, MotorFile)
 print("[MCC-Hub] Loaded config / pid / script / motor")
 
@@ -1261,7 +1280,7 @@ scale_mgr.load(SCALES_PATH)
 # acq loop stamps each channel's rate/total into the named statics before
 # every evaluate() (same path as the E-TC digital inputs).
 import pico_counter as _pico
-PICO_PATH = CFG_DIR / "pico_counters.json"
+PICO_PATH = active_files.path("pico")
 pico_mgr = _pico.PicoCounterManager()
 pico_mgr.load(PICO_PATH)
 
@@ -1270,13 +1289,13 @@ pico_mgr.load(PICO_PATH)
 # mm->mL calibration + source select (radar vs tank-gauge stick) live in
 # SensorMux so they are visible and live-tunable.
 import radar_level as _radar
-RADAR_PATH = CFG_DIR / "radar_level.json"
+RADAR_PATH = active_files.path("radar")
 radar_mgr = _radar.RadarLevelManager()
 radar_mgr.load(RADAR_PATH)
 
 # Logic Elements
 le_mgr = LEManager()
-LE_PATH = CFG_DIR / "logic_elements.json"
+LE_PATH = active_files.path("logic")
 
 def load_le():
     global le_mgr
@@ -1296,7 +1315,7 @@ load_le()
 
 # Math Operators
 math_mgr = MathOpManager()
-MATH_PATH = CFG_DIR / "math_operators.json"
+MATH_PATH = active_files.path("math")
 
 def load_math():
     global math_mgr
@@ -1316,7 +1335,7 @@ def load_math():
         MATH_PATH.write_text(json.dumps({"operators": []}, indent=2))
 
 # Expression Manager
-expr_mgr = ExpressionManager(filepath=str(CFG_DIR / "expressions.json"))
+expr_mgr = ExpressionManager(filepath=str(EXPR_PATH))
 log.info(f"[EXPR] Loaded {len(expr_mgr.expressions)} expressions")
 
 # ============================================================================
@@ -1329,7 +1348,7 @@ def should_recompile_cpp_expressions():
     will actually be LOADED -- the latest VERSIONED one (highest number) -- AND the
     base DLL + metadata, so a manually-rebuilt base or a fresher metadata can't be
     masked by a stale high-numbered versioned DLL (which would mismatch the metadata)."""
-    expr_json = CFG_DIR / "expressions.json"
+    expr_json = EXPR_PATH
     cpp_file = Path("compiled/expressions.cpp")
 
     if not expr_json.exists():
@@ -1381,10 +1400,11 @@ def compile_cpp_expressions(dll_name: str = "compiled/expressions.dll"):
         try:
             import expr_to_cpp
             success = expr_to_cpp.compile_all_expressions(
-                str(CFG_DIR / "expressions.json"),
+                str(EXPR_PATH),
                 str(CFG_PATH),
                 "compiled",
-                scales_file=str(SCALES_PATH)
+                scales_file=str(SCALES_PATH),
+                pid_file=str(PID_PATH)
             )
             
             if not success:
@@ -2736,6 +2756,335 @@ async def _boot_safety():
             print(f"[BOOT] hardware safe-init failed (retry lives in acq loop): {e}")
     await asyncio.to_thread(_hw_init)
 
+# ---------- ACTIVE JOB FILES (2.13.47) ----------
+def _rebind_active_paths():
+    """Re-point every role path global (and the managers that hold a path)
+    at the current active files. Endpoints read these globals at call time."""
+    global CFG_PATH, PID_PATH, SCRIPT_PATH, SCALES_PATH, EXPR_PATH, MOTOR_PATH
+    global PICO_PATH, RADAR_PATH, LE_PATH, MATH_PATH
+    global VFD_DRIVES_PATH, VFD_MOTORS_PATH, VFD_INSTANCES_PATH
+    global STEPPER_CONFIGS_PATH, STEPPER_INSTANCES_PATH
+    global BRUSHED_MOTORS_PATH, BRUSHED_INSTANCES_PATH
+    CFG_PATH = active_files.path("config")
+    PID_PATH = active_files.path("pid")
+    SCRIPT_PATH = active_files.path("script")
+    SCALES_PATH = active_files.path("scales")
+    EXPR_PATH = active_files.path("expressions")
+    MOTOR_PATH = active_files.path("motors")
+    PICO_PATH = active_files.path("pico")
+    RADAR_PATH = active_files.path("radar")
+    LE_PATH = active_files.path("logic")
+    MATH_PATH = active_files.path("math")
+    VFD_DRIVES_PATH = active_files.path("vfd_drives")
+    VFD_MOTORS_PATH = active_files.path("vfd_motors")
+    VFD_INSTANCES_PATH = active_files.path("vfd_instances")
+    STEPPER_CONFIGS_PATH = active_files.path("stepper_configs")
+    STEPPER_INSTANCES_PATH = active_files.path("stepper_instances")
+    BRUSHED_MOTORS_PATH = active_files.path("brushed_motors")
+    BRUSHED_INSTANCES_PATH = active_files.path("brushed_instances")
+    expr_mgr.filepath = Path(EXPR_PATH)
+    pico_mgr._path = PICO_PATH
+    radar_mgr._path = RADAR_PATH
+    if vfd_mgr: vfd_mgr.names = _drive_names(*_VFD_ROLES)
+    if step_mgr: step_mgr.names = _drive_names(*_STEP_ROLES)
+    if brushed_mgr: brushed_mgr.names = _drive_names(*_BRUSH_ROLES)
+
+class _JobFileError(Exception):
+    def __init__(self, status: int, msg: str):
+        super().__init__(msg)
+        self.status = status
+        self.msg = msg
+
+@app.exception_handler(_JobFileError)
+async def _job_file_error_handler(request, exc):
+    # {ok,error,detail}: every editor shows the reason, whichever field it reads
+    from starlette.responses import JSONResponse
+    return JSONResponse({"ok": False, "error": exc.msg, "detail": exc.msg}, status_code=exc.status)
+
+def _use_file(role: str, file: Optional[str]) -> bool:
+    """A role PUT carrying ?file=<name>.json: make that file the role's active
+    file BEFORE the body is written, so the save lands in it and every later
+    launch opens it (?file=__unused__ = NOT USED). A plain Save for a NOT USED
+    role is refused: it has no file to write. Returns True if it changed."""
+    if not file:
+        if active_files.is_unused(role):
+            raise _JobFileError(409, f"{ACTIVE_ROLES[role][1]} is set to 'Not used' -- use Save as... "
+                                     f"or pick a file for it in Menu > Job Files first")
+        return False
+    try:
+        changed = active_files.set(role, file)
+    except ValueError as e:
+        raise _JobFileError(400, str(e))
+    _rebind_active_paths()
+    if changed:
+        print(f"[MCC-Hub] {role} now saves to / launches from {active_files.name(role)}")
+    return changed
+
+@app.get("/api/active_files")
+def get_active_files():
+    """Roles, their active file, candidate files and job suffixes (Job Files panel)."""
+    d = active_files.snapshot()
+    # 2.13.51 (russ 12/9 'Run In:MCC_WEB_UNI ... just the directory above
+    # config'): the app folder this server runs from (frozen: <app>/config,
+    # source tree: <repo>/server/config -> the repo folder, not 'server')
+    d["runIn"] = ROOT.name
+    d["runInPath"] = str(ROOT)
+    return d
+
+# Empty content for a role whose file does not exist yet (= what the server is
+# running with when the file is missing).
+_ROLE_EMPTY = {
+    "pid": {"loops": []}, "motors": {"motors": []}, "logic": {"elements": []},
+    "math": {"operators": []}, "script": {"events": []},
+    "vfd_drives": {"drives": []}, "vfd_motors": {"motors": []}, "vfd_instances": {"instances": []},
+    "stepper_configs": {"configs": []}, "stepper_instances": {"instances": []},
+    "brushed_motors": {"configs": []}, "brushed_instances": {"instances": []},
+}
+
+def _role_empty(role: str) -> dict:
+    """The body a NOT USED role runs with."""
+    if role == "pico":
+        return _pico.default_config()
+    if role == "radar":
+        return _radar.default_config()
+    if role == "scales":
+        return {"scales": []}
+    return json.loads(json.dumps(_ROLE_EMPTY.get(role, {})))
+
+@app.get("/api/active_files/empty/{role}")
+def get_active_role_empty(role: str):
+    if role not in ACTIVE_ROLES:
+        raise _JobFileError(404, f"unknown role '{role}'")
+    return _role_empty(role)
+
+@app.post("/api/active_files/rename")
+def rename_active_file(body: dict):
+    """Rename one of a role's files in the config folder (Job Files panel)."""
+    role = str((body or {}).get("role", ""))
+    src = str((body or {}).get("from", ""))
+    dst = str((body or {}).get("to", "")).strip()
+    if dst and not dst.lower().endswith(".json"):
+        dst += ".json"
+    try:
+        was_active = active_files.rename(role, src, dst)
+    except (ValueError, OSError) as e:
+        raise _JobFileError(400, str(e))
+    _rebind_active_paths()
+    return {"ok": True, "file": dst, "active": was_active}
+
+def _role_snapshot(role: str) -> dict:
+    """What `role` is running with right now, as file content."""
+    if role == "pico":
+        return pico_mgr.get_config()
+    if role == "radar":
+        return radar_mgr.get_config()
+    if role == "scales":
+        return scale_mgr.get_config()
+    p = active_files.path(role)
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    if role == "config":
+        return app_cfg.model_dump()
+    if role == "expressions":
+        return expr_mgr.to_dict()
+    return json.loads(json.dumps(_ROLE_EMPTY.get(role, {})))
+
+@app.post("/api/active_files/save_job")
+def save_active_job(body: dict):
+    """Save the current setup as job <NAME> (2.13.50): job_<NAME>.json records
+    which file EVERY role uses, or null = not used. A role on a shared
+    fixed-name file (scales.json ...) or on ANOTHER job's file is first copied
+    to <stem>_<NAME>.json so the jobs don't share it; a role already on its own
+    file (e.g. motor_mixer.json or motor_<NAME>.json) keeps it. Saving over an
+    existing job name is fine. The job becomes the current job."""
+    try:
+        job = active_files.valid_job((body or {}).get("job", ""))
+    except ValueError as e:
+        raise _JobFileError(400, str(e))
+    known = [j for j in active_files.jobs() if j.lower() != job.lower()]
+    out, files = [], {}
+    for role, (default, label) in ACTIVE_ROLES.items():
+        if active_files.is_unused(role):
+            files[role] = None
+            out.append({"role": role, "label": label, "file": None, "ok": True, "action": "not used"})
+            continue
+        stem = Path(default).stem
+        cur = active_files.display_name(role)
+        cur_stem = Path(cur).stem.lower()
+        shared = os.path.normcase(cur) == os.path.normcase(default)
+        others = any(cur_stem == f"{stem}_{j}".lower() for j in known)
+        try:
+            if shared or others:
+                target = f"{stem}_{job}.json"
+                _write_json_file(CFG_DIR / target, _role_snapshot(role))
+                active_files.set(role, target)
+                action = "copied from " + cur
+            else:
+                target, action = cur, "kept"
+            files[role] = target
+            out.append({"role": role, "label": label, "file": target, "ok": True, "action": action})
+        except Exception as e:
+            files[role] = cur
+            out.append({"role": role, "label": label, "file": cur, "ok": False, "error": str(e)})
+    active_files.write_sheet(job, files)
+    active_files.set_job(job)
+    _rebind_active_paths()
+    print(f"[MCC-Hub] Saved job {job}: " +
+          ", ".join(f"{x['role']}={x['file'] or 'not used'}" for x in out))
+    return {"ok": all(x["ok"] for x in out), "job": job, "files": out}
+
+@app.post("/api/active_files/current_job")
+def set_current_job(body: dict):
+    """Record which job is loaded (after a whole-job switch from the UI)."""
+    try:
+        active_files.set_job((body or {}).get("job") or None)
+    except ValueError as e:
+        raise _JobFileError(400, str(e))
+    return {"ok": True, "job": active_files.job}
+
+# ---- Export / import a whole job as ONE file on the PC (2.13.51, russ 12/9
+# 'when I click save as for the job it doesn't bring up a file dialog ... yes,
+# add export and import'). The bundle carries the job sheet (which file each
+# kind uses, null = not used) plus every file's content:
+#   {"mccJob": 1, "job", "exported", "runIn", "server", "files": {role: name|null},
+#    "contents": {name: <json>}}
+_JOB_BUNDLE_VER = 1
+
+@app.get("/api/active_files/export_job")
+def export_active_job(job: Optional[str] = None):
+    """No job (or the current job) = what is loaded RIGHT NOW; another name =
+    that job's saved sheet (or its files-only set)."""
+    cur = active_files.job
+    if job:
+        try:
+            job = active_files.valid_job(job)
+        except ValueError as e:
+            raise _JobFileError(400, str(e))
+    is_cur = (not job) or (cur is not None and job.lower() == cur.lower())
+    if is_cur:
+        name, files = (cur or "setup"), active_files.current_files()
+    else:
+        jobs = active_files.jobs()
+        match = [k for k in jobs if k.lower() == job.lower()]
+        if not match:
+            raise _JobFileError(404, f"no job named '{job}'")
+        name = match[0]
+        files = {r: jobs[name].get(r) for r in ACTIVE_ROLES}
+    contents, missing = {}, []
+    for role, f in files.items():
+        if not f:
+            continue
+        p = CFG_DIR / f
+        try:
+            if p.exists():
+                contents[f] = json.loads(p.read_text(encoding="utf-8"))
+            elif is_cur:
+                contents[f] = _role_snapshot(role)
+            else:
+                missing.append(f"{ACTIVE_ROLES[role][1]}: {f}")
+                files[role] = None
+        except Exception as e:
+            raise _JobFileError(500, f"{f} unreadable: {e}")
+    print(f"[MCC-Hub] Exported job {name} ({len(contents)} files)")
+    return {"mccJob": _JOB_BUNDLE_VER, "job": name,
+            "exported": datetime.now().isoformat(timespec="seconds"),
+            "runIn": ROOT.name, "server": __version__,
+            "files": files, "contents": contents, "missing": missing}
+
+@app.post("/api/active_files/import_job")
+def import_active_job(body: dict):
+    """Write an exported job into the config folder under job name `job`
+    (default: the name it was exported as) and record its sheet. Files named
+    for the old job (config_OLD.json) or on a shared fixed name (motor.json)
+    become <stem>_<job>.json; custom names (motor_mixer.json) keep theirs.
+    Never touches a file the RUNNING job uses (unless identical); other
+    existing files / the sheet are only replaced with overwrite=true (else 409
+    + the list). Does NOT switch to the job -- that is the usual Switch."""
+    from starlette.responses import JSONResponse
+    body = body or {}
+    b = body.get("bundle")
+    if (not isinstance(b, dict) or b.get("mccJob") != _JOB_BUNDLE_VER
+            or not isinstance(b.get("files"), dict) or not isinstance(b.get("contents"), dict)):
+        raise _JobFileError(400, "that is not an MCC job export file (Job Files > Export job)")
+    old = str(b.get("job") or "")
+    try:
+        job = active_files.valid_job(body.get("job") or old)
+    except ValueError as e:
+        raise _JobFileError(400, str(e))
+    overwrite = bool(body.get("overwrite"))
+    from active_files import REQUIRED as _REQ
+    plan, used = {}, {}
+    for role, (default, label) in ACTIVE_ROLES.items():
+        src = b["files"].get(role)
+        if not src:
+            if role in _REQ:
+                raise _JobFileError(400, f"the export has no {label} file")
+            plan[role] = None
+            continue
+        if not isinstance(src, str) or not isinstance(b["contents"].get(src), dict):
+            raise _JobFileError(400, f"{label}: '{src}' content is missing from the export")
+        stem = Path(default).stem
+        if os.path.normcase(src) == os.path.normcase(default) or \
+                (old and Path(src).stem.lower() == f"{stem}_{old}".lower()):
+            target = f"{stem}_{job}.json"
+        else:
+            target = src
+        try:
+            target = active_files.check_import_name(role, target)
+        except ValueError as e:
+            raise _JobFileError(400, f"{label}: {e}")
+        k = os.path.normcase(target)
+        if k in used:
+            raise _JobFileError(400, f"{target} is listed for both {used[k]} and {label}")
+        used[k] = label
+        plan[role] = (src, target)
+    in_use = {os.path.normcase(f) for f in active_files.current_files().values() if f}
+    writes, conflicts, blocked, out = [], [], [], []
+    for role, v in plan.items():
+        label = ACTIVE_ROLES[role][1]
+        if v is None:
+            out.append({"role": role, "label": label, "file": None, "action": "not used"})
+            continue
+        src, target = v
+        content = b["contents"][src]
+        p = CFG_DIR / target
+        if p.exists():
+            try:
+                same = json.loads(p.read_text(encoding="utf-8")) == content
+            except Exception:
+                same = False
+            if same:
+                out.append({"role": role, "label": label, "file": target, "action": "already identical"})
+                continue
+            if os.path.normcase(target) in in_use:
+                blocked.append(f"{label}: {target}")
+            else:
+                conflicts.append(f"{label}: {target}")
+            action = "replaced"
+        else:
+            action = "new file"
+        writes.append((target, content))
+        out.append({"role": role, "label": label, "file": target, "action": action})
+    sheet = {r: (v[1] if v else None) for r, v in plan.items()}
+    old_sheet = next((f for k, f in active_files.sheets().items() if k.lower() == job.lower()), None)
+    if old_sheet is not None and {r: old_sheet.get(r) for r in ACTIVE_ROLES} != sheet:
+        conflicts.append(f"job sheet {job_sheet_name(job)}")
+    if blocked:
+        raise _JobFileError(409, "these files are in use by the job running now, so importing would change it "
+                                 "under you: " + "; ".join(blocked) + " -- import under a different job name")
+    if conflicts and not overwrite:
+        return JSONResponse({"ok": False, "needOverwrite": True, "conflicts": conflicts,
+                             "error": "already in server/config: " + "; ".join(conflicts)}, status_code=409)
+    for target, content in writes:
+        _write_json_file(CFG_DIR / target, content)
+    active_files.write_sheet(job, sheet)
+    print(f"[MCC-Hub] Imported job {job} (exported as {old or '?'} from {b.get('runIn') or '?'}): " +
+          ", ".join(f"{x['role']}={x['file'] or 'not used'}" for x in out))
+    return {"ok": True, "job": job, "files": out}
+
+def job_sheet_name(job: str) -> str:
+    return f"job_{job}.json"
+
 @app.get("/api/config")
 def get_config():
     # read latest from disk so external edits are visible, then apply the same
@@ -2748,8 +3097,9 @@ def get_config():
     return cfg.model_dump()
 
 @app.put("/api/config")
-def put_config(body: dict):
+def put_config(body: dict, file: Optional[str] = None):
     global app_cfg, _need_reconfig_filters
+    _use_file("config", file)
     app_cfg = AppConfig.model_validate(body)
     # migrate on save too, so the persisted config.json is the clean first-class
     # structure (no legacy counter-on-AI lingering).
@@ -3086,8 +3436,9 @@ def get_pid():
     return _load_json_model(PID_PATH, PIDFile).model_dump()
 
 @app.put("/api/pid")
-def put_pid(body: dict):
+def put_pid(body: dict, file: Optional[str] = None):
     global pid_file, cpp_backend, USE_CPP_EXPRESSIONS, CURRENT_DLL_PATH
+    _use_file("pid", file)
     pid_file = PIDFile.model_validate(body)
     PID_PATH.write_text(json.dumps(pid_file.model_dump(), indent=2))
     pid_mgr.load(pid_file)
@@ -3133,8 +3484,9 @@ def get_math_operators():
     return _load_json_model(MATH_PATH, MathOpFile).model_dump()
 
 @app.put("/api/math_operators")
-def put_math_operators(body: dict):
+def put_math_operators(body: dict, file: Optional[str] = None):
     global math_mgr
+    _use_file("math", file)
     math_file = MathOpFile.model_validate(body)
     MATH_PATH.write_text(json.dumps(math_file.model_dump(), indent=2))
     load_math()
@@ -3146,7 +3498,7 @@ def get_expressions():
     return expr_mgr.to_dict()
 
 @app.put("/api/expressions")
-def put_expressions(body: dict):
+def put_expressions(body: dict, file: Optional[str] = None):
     """Save expressions and auto-recompile C++ if enabled.
 
     SAFETY-CRITICAL ORDER (2.13.4): compile FIRST while the OLD backend keeps
@@ -3164,6 +3516,10 @@ def put_expressions(body: dict):
     used). On ANY failure the previous DLL simply stays in control.
     """
     global cpp_backend, USE_CPP_EXPRESSIONS, CURRENT_DLL_PATH
+    # 2.13.47: a save that SWITCHES the active expressions file must always
+    # recompile -- the running DLL came from the OTHER file, so "identical to
+    # the file on disk" says nothing about what is actually in control.
+    _switched = _use_file("expressions", file)
 
     try:
         # NO-CHANGE SHORT-CIRCUIT (2.13.11): an identical save must NOT mint a new
@@ -3174,7 +3530,7 @@ def put_expressions(body: dict):
         # compiled backend is actually in control; any comparison hiccup falls
         # through to the normal save path.
         try:
-            if cpp_backend is not None:
+            if cpp_backend is not None and not _switched:
                 # ...but NEVER skip when config.json is newer than the loaded DLL:
                 # the DLL binds channel NAMES to slot numbers at compile time, so a
                 # config rename/swap NEEDS a recompile even with identical
@@ -3187,7 +3543,7 @@ def put_expressions(body: dict):
                         _cfg_newer = CFG_PATH.stat().st_mtime > _ldll.stat().st_mtime
                 except Exception:
                     _cfg_newer = False
-                with open(CFG_DIR / "expressions.json", "r", encoding="utf-8") as _f:
+                with open(EXPR_PATH, "r", encoding="utf-8") as _f:
                     _cur = json.load(_f)
                 if (not _cfg_newer) and json.dumps(_cur, sort_keys=True) == json.dumps(body, sort_keys=True):
                     log.info(f"[CPP-EXPR] Save identical to running expressions -- no recompile (Expr v{DLL_VERSION} unchanged, statics preserved)")
@@ -3272,7 +3628,7 @@ def put_expressions(body: dict):
             if vfd_mgr is not None:
                 import json as _json
                 from vfd_driver import discover_vfd_params
-                _exprs = _json.load(open(str(CFG_DIR / "expressions.json"))).get("expressions", [])
+                _exprs = _json.load(open(str(EXPR_PATH))).get("expressions", [])
                 vfd_mgr.set_watch_all(discover_vfd_params(_exprs))
                 log.info("[VFD] watch list refreshed after recompile")
         except Exception as e:
@@ -3429,8 +3785,9 @@ def get_script():
     return _load_json_model(SCRIPT_PATH, ScriptFile).model_dump()
 
 @app.put("/api/script")
-def put_script(body: dict):
+def put_script(body: dict, file: Optional[str] = None):
     global script_file
+    _use_file("script", file)
     # accept legacy list payload as well and wrap
     if isinstance(body, list):
         body = {"events": body}
@@ -3446,8 +3803,9 @@ def get_motors():
     return _load_json_model(MOTOR_PATH, MotorFile).model_dump()
 
 @app.put("/api/motors")
-def put_motors(body: dict):
+def put_motors(body: dict, file: Optional[str] = None):
     global motor_file, motor_mgr
+    _use_file("motors", file)
     motor_file = MotorFile.model_validate(body)
     MOTOR_PATH.write_text(json.dumps(motor_file.model_dump(), indent=2))
     
@@ -3482,8 +3840,8 @@ def _write_json_file(path, body):
     os.replace(tmp, path)
 
 # ---------- REST: stepper drives / configs / instances (MOD Drv) ----------
-STEPPER_CONFIGS_PATH = CFG_DIR / "stepper_configs.json"
-STEPPER_INSTANCES_PATH = CFG_DIR / "stepper_instances.json"
+STEPPER_CONFIGS_PATH = active_files.path("stepper_configs")
+STEPPER_INSTANCES_PATH = active_files.path("stepper_instances")
 
 @app.get("/api/stepper/drives")
 def get_stepper_drives():
@@ -3499,7 +3857,8 @@ def get_stepper_configs():
     return _read_json_file(STEPPER_CONFIGS_PATH, {"configs": []})
 
 @app.put("/api/stepper/configs")
-def put_stepper_configs(body: dict):
+def put_stepper_configs(body: dict, file: Optional[str] = None):
+    _use_file("stepper_configs", file)
     try:
         _write_json_file(STEPPER_CONFIGS_PATH, body)
         if step_mgr: step_mgr.load_files()
@@ -3512,8 +3871,9 @@ def get_stepper_instances():
     return _read_json_file(STEPPER_INSTANCES_PATH, {"instances": []})
 
 @app.put("/api/stepper/instances")
-def put_stepper_instances(body: dict):
+def put_stepper_instances(body: dict, file: Optional[str] = None):
     """Persist + rebuild the stepper instances (mirrors the VFD instance PUT)."""
+    _use_file("stepper_instances", file)
     try:
         _write_json_file(STEPPER_INSTANCES_PATH, body)
         if step_mgr:
@@ -3572,8 +3932,8 @@ def stepper_zero_position(name: str):
     return _stepper_cmd(name, "ZERO_POSITION", 1.0)
 
 # ---------- REST: brushed drives / motor library / instances (MOD Drv) ----------
-BRUSHED_MOTORS_PATH = CFG_DIR / "brushed_motors.json"
-BRUSHED_INSTANCES_PATH = CFG_DIR / "brushed_instances.json"
+BRUSHED_MOTORS_PATH = active_files.path("brushed_motors")
+BRUSHED_INSTANCES_PATH = active_files.path("brushed_instances")
 
 @app.get("/api/brushed/drives")
 def get_brushed_drives():
@@ -3591,7 +3951,8 @@ def get_brushed_configs():
     return _read_json_file(BRUSHED_MOTORS_PATH, {"configs": []})
 
 @app.put("/api/brushed/configs")
-def put_brushed_configs(body: dict):
+def put_brushed_configs(body: dict, file: Optional[str] = None):
+    _use_file("brushed_motors", file)
     try:
         _write_json_file(BRUSHED_MOTORS_PATH, body)
         if brushed_mgr: brushed_mgr.load_files()
@@ -3604,9 +3965,10 @@ def get_brushed_instances():
     return _read_json_file(BRUSHED_INSTANCES_PATH, {"instances": []})
 
 @app.put("/api/brushed/instances")
-def put_brushed_instances(body: dict):
+def put_brushed_instances(body: dict, file: Optional[str] = None):
     """Persist + rebuild the brushed instances (mirrors the stepper instance PUT).
     The rebuild zeroes every channel first, so a Save always stops the motors."""
+    _use_file("brushed_instances", file)
     try:
         _write_json_file(BRUSHED_INSTANCES_PATH, body)
         if brushed_mgr:
@@ -3658,7 +4020,8 @@ def get_vfd_drives():
     return _read_json_file(VFD_DRIVES_PATH, {"drives": []})
 
 @app.put("/api/vfd/drives")
-def put_vfd_drives(body: dict):
+def put_vfd_drives(body: dict, file: Optional[str] = None):
+    _use_file("vfd_drives", file)
     try:
         _write_json_file(VFD_DRIVES_PATH, body)
         if vfd_mgr: vfd_mgr.load_files()
@@ -3671,7 +4034,8 @@ def get_vfd_motors():
     return _read_json_file(VFD_MOTORS_PATH, {"motors": []})
 
 @app.put("/api/vfd/motors")
-def put_vfd_motors(body: dict):
+def put_vfd_motors(body: dict, file: Optional[str] = None):
+    _use_file("vfd_motors", file)
     try:
         _write_json_file(VFD_MOTORS_PATH, body)
         if vfd_mgr: vfd_mgr.load_files()
@@ -3684,10 +4048,11 @@ def get_vfd_instances():
     return _read_json_file(VFD_INSTANCES_PATH, {"instances": []})
 
 @app.put("/api/vfd/instances")
-def put_vfd_instances(body: dict):
+def put_vfd_instances(body: dict, file: Optional[str] = None):
     """Save instances and rebuild controllers. Returns per-instance build
     results so the editor can show which ones connected."""
     global vfd_mgr
+    _use_file("vfd_instances", file)
     try:
         _write_json_file(VFD_INSTANCES_PATH, body)
         results = []
@@ -3700,7 +4065,7 @@ def put_vfd_instances(body: dict):
             try:
                 import json as _json
                 from vfd_driver import discover_vfd_params
-                _exprs = _json.load(open(str(CFG_DIR / "expressions.json"))).get("expressions", [])
+                _exprs = _json.load(open(str(EXPR_PATH))).get("expressions", [])
                 vfd_mgr.set_watch_all(discover_vfd_params(_exprs))
             except Exception as _e:
                 print(f"[VFD] watch-list setup failed: {_e}")
@@ -3811,8 +4176,9 @@ def get_logic_elements():
     return {"elements": []}
 
 @app.put("/api/logic_elements")
-def put_logic_elements(data: LEFile):
+def put_logic_elements(data: LEFile, file: Optional[str] = None):
     """Update logic element configuration"""
+    _use_file("logic", file)
     try:
         LE_PATH.write_text(json.dumps(data.dict(), indent=2))
         load_le()
@@ -4212,6 +4578,7 @@ async def put_pico_config(req: Request):
     the values travel by static NAME, so the expression set only needs the
     statics declared (static.picoRate0 = 0 ...)."""
     data = await req.json()
+    _use_file("pico", req.query_params.get("file"))
     try:
         pico_mgr.set_config(data)
     except Exception as e:
@@ -4248,6 +4615,7 @@ async def put_radar_config(req: Request):
     values travel by static NAME (radarDistMM/radarAgeS/radarOK declared in
     Setpoints)."""
     data = await req.json()
+    _use_file("radar", req.query_params.get("file"))
     try:
         radar_mgr.set_config(data)
     except Exception as e:
@@ -4271,6 +4639,7 @@ def get_scales():
 async def put_scales(req: Request):
     global cpp_backend, USE_CPP_EXPRESSIONS, CURRENT_DLL_PATH
     data = await req.json()
+    _use_file("scales", req.query_params.get("file"))
     scale_mgr.set_config(data, SCALES_PATH)
 
     # Recompile C++ expressions if name changes affect Scale: references.

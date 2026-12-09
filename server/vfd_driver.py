@@ -51,8 +51,8 @@ Both use the standard Modbus CRC-16 (poly 0xA001, init 0xFFFF, low byte first).
 """
 from __future__ import annotations
 
-__version__ = "1.2.0"  # power_scale fixed to yield true WATTS in output_power_w (was emitting kW)
-__updated__ = "2026-06-15"
+__version__ = "1.2.1"  # 1.2.1: file names resolve through self.names (active job files, russ 12/9). 1.2.0: power_scale fixed to yield true WATTS in output_power_w (was emitting kW)
+__updated__ = "2026-12-09"
 # 1.1.0: parameter read/write-by-register. param_to_register() per-profile (GK3000
 #   P<g>.<r>->0xF0gr, verified vs manual P0.03/P6.10/PB.16; H100 F<nnn>->hex(nnn); raw
 #   #0xADDR). read_param / write_param_verified (read-before-write + read-back verify gated
@@ -1477,15 +1477,16 @@ class VFDManager:
     so you can have several motors and several drives and mix them.
     """
 
-    def __init__(self, cfg_dir):
+    def __init__(self, cfg_dir, names=None):
         self.cfg_dir = _Path(cfg_dir)
+        self.names: dict = dict(names or {})   # legacy file name -> active job file name
         self.drives: dict = {}       # key -> drive cfg dict
         self.motors: dict = {}       # key -> motor cfg dict
         self.instances: list = []    # list of instance cfg dicts
         self.controllers: dict = {}  # instance name -> VFDController
 
     # ---- file IO ---------------------------------------------------------
-    def _path(self, name): return self.cfg_dir / name
+    def _path(self, name): return self.cfg_dir / self.names.get(name, name)
 
     def load_files(self):
         def _read(name, default):

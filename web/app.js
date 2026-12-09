@@ -1,4 +1,4 @@
-const UI_VERSION = "2.1.157";  // CHART BACKFILL (russ 12/3 'F5 loses the running charts... phone starts new traces'): on the first live tick every chart seeds span x Keep of history from POST /api/history (the Pi's ACTIVE session CSV) and the x-axis is rebased onto the LOG clock (window._chartT0 = log start) -- F5/phone/second-laptop all show the SAME traces and the SAME running time; 'start a new log' is the only way to zero; continue keeps the clock running. Unlogged kinds (ctr/dopin/math) backfill as NaN gaps. Server 2.13.46 pairs. 2.1.156: radarLinkErr in the toast map + Errors bank (russ 12/3 'I hit run and it started on no RADAR'): radar link dead 10 s with Run commanded = trip; start held in IDLE while dead. 2.1.155: Errors bank CLICK-TO-CLEAR (russ 12/1): clicking a LIT cell posts its latch to 0 -- engine recomputes each tick so an active condition re-trips instantly, a gone fault goes gray; drag-guarded (ignores clicks that moved >6 px), unlit cells inert. Tooltip says so. 2.1.154: FULL trip chain in the toast map + Errors bank (russ 12/1 'All errors should be something you could pick up in the toast map'): evapPErr / steamPErr / vaporOutTErr / floodTrip / superHErr (wet compression) / makeupHtrTrip / makeupHtr2Trip (NEW trip in Interlocks -- heater 2 had none) / superHtrTrip join FAULT_MSGS + FAULT_LABELS; existing banks auto-append them at the end of the cell order. 2.1.153: FIX: faults cell COLORS never applied (russ 12/1 'I can't set the text or background colors... only outline worked'): the update loop's remove-check ran at MOUNT, when the node is still detached (renderPage appends after mount), so the loop exited on tick one and no cell ever got its act/inact colors -- outline only worked because build() paints it. Flag-style everConnected latch now. 2.1.152: FIX: clicking a faults cell popped the explanation toast (leftover v1 click-for-details -- wrong on a draggable bank, russ 12/1 'if I click a rectangle the error pops up????'); cells are inert now, the full text is the native HOVER tooltip. 2.1.151: FIX: faults bank snapped to the DEFAULT 280x180 minimum on first manual resize -- makeDragResize's per-type min table never got 'faults'; now 10x10 like statustext/flag (tiny banks allowed, per russ). 2.1.150: FIX: faults bank could not move/resize -- the makeDragResize dispatch never got a 'faults' branch (chromeless types are wired there per-type), so the bank had NO drag handle; now rides the statustext/flag branch (body = drag, corner grab = manual size). 2.1.149: ERRORS PANEL v3 = chromeless indicator BANK (russ 12/1 'outline the cells (configurable)... no title... right click... just a grid like a bank of rectangular indicators'): faults joins the chromeless family (no header bar/x -- right-click = context menu with settings/close, double-click = settings, whole body drags), cells get configurable outlines (on/off, color, width), AUTO-SIZE to content from font + grid shape (corner grab resizes manually and switches auto-size off), TRIP header now opt-IN. 2.1.148: ERRORS PANEL v2 (russ 12/1 'make it a grid and I can pick the rows and columns, plus... colors... font size... what error is in what cell'): faults widget becomes a configurable GRID -- settings gain Columns / Rows (rows>0 fills down columns) / Font px / Show TRIP header, four cell colors (active+inactive bg/text, universal picker + hex), and a priority-ordered cell list with show/hide; cells rebuild live on any settings change, new FAULT_MSGS keys still auto-append. 2.1.147: ERRORS PANEL widget. 2.1.146: RADAR-ESTIMATE trip toast (radarEstErr). 2.1.145: BRUSHED DC drives (russ 11/30 'add Brushed ... motor 1 or 2 on the same com port'): MOD Drv editor gains Brushed Units + Brushed Motors tabs (drive model, motor library with Max % / Slew / Reverse, COM port + motor CHANNEL so two units can share one Sabertooth), its own Save domain; the Drive widget gets a Brushed DC type (speed %, current, supply V, temp, enable / fwd / rev / stop / disable, command-not-taken fault text); tick frame msg.brushed -> state.brushed. Pairs with server 2.13.45 + brushed_driver 1.0.0. Prev 2.1.144: RADAR v1.6.1 (russ 11/24 'you can see those instantaneous jumps and correct them'): the offset reseed cap now re-anchors at the slew-limiter crawl (keeps pub, zeroes offs) instead of stepping the published distance -- the cap was the last instantaneous-jump source (flicker-leak residue ratcheted offs to the cap every ~4-5 min during the first boiling RUN, each fire a ~550 mL step into the level law); Radar editor hint updated. Prev 2.1.143: RADAR v1.6.0 FIELDS (russ 11/24 'the radar is jumping a lot causing false readings forcing the pump to extremes' + 'add that tracking over jumps up/down, that worked fine before'): Radar editor gains Reacquire confirm (polls) + Reacquire agree band (mm) for radar_level.py 1.6.0 -- after any >5s echo gap, confirmN consecutive in-window readings agreeing within confirmBandMM must arrive before anything publishes or radarOK returns, and a confirmed reacquire KEEPS jump-cancel continuity so a bogus new lock is absorbed into the offset instead of reseeding (offsetMaxMM default 30->60 so one dropout-spanning absorb lives under the cap); link status now shows blind/dbl/reseeds/reacq/pend counters. Prev 2.1.142: FLAG WIDGET (russ 11/24 'we may need a new widget that can display multiple input conditions in one multi-status widget... each can have it's own static and which ever one is true sets the text and colors, if multiple are true show the highest priority'): new 🚩 Flag chromeless widget = Status Text with a SIGNAL PER ROW -- ordered rows checked top-down, first TRUE row shows its text/colors (top = highest priority); 'Hide when no flag is true' (default ON) makes the idle widget fully invisible when the layout is locked and a dashed '⚑ flags' ghost in edit mode so it stays grabbable; ships preloaded with the MVR flag set (purgeErr/evapLevelErr/radarAtFloor red, emptying amber, coldStart blue). Prev 2.1.141: RADAR v1.5.0 FIELDS (russ 11/20 "we have to have mechanisms to catch this until I get a better tube"): Radar editor gains Offset reseed cap (mm) + Double-bounce ratio gate (%) for radar_level.py 1.5.0 (jump-cancel ate -152.8 mm of real level during the 11/20 fill: app 1315 mL vs 75% sight tube), hint text documents the incident + the radarOffsMM static export. Prev 2.1.140: COUNTERS EDITOR FOR PICO FIRMWARE 2.x (russ 11/18 'have the firmware produce 4 timer events per second and those events read the count in the PWM counter... let the pi convert that to LPM'): pi_port/pico_ctr4/main.py 2.0.0 counts in the RP2040 PWM-slice hardware counters (B pins GP1/3/5/7) and streams one W line per timer window; pico_counter.py 2.0.0 listens and averages Hz over rateWindowS. Editor: 'Poll period' -> 'Pico window (ms)', 'Rate window' -> 'Rate average (s)', hint text rewritten, Debounce (us) field REMOVED (no on-Pico debounce in hardware counting), channel headers show the new pins, link status shows windows + fw. Prev 2.1.139: UNIVERSAL COLOR PICKER (russ 11/18 'use the new color picker for every place we can pick colors... like chrome\'s, but with your enhancements'): createColorPicker rewritten -- ALL 9 call sites (chart series, grid, indicator, label, status, shapes, ...) + the static-var color rules now share one modal: APP PALETTE first (backgrounds included, straight from styles.css, hover shows name+hex in a live readout), the standard grid, Chrome\'s native spectrum+eyedropper embedded, synced exact-hex field, current|pending preview pair, and Apply/Cancel -- NOTHING commits until Apply (russ: 'if I click a color, I lose that custom value (no revert)' -- fixed: swatch clicks only select). Static-var rule rows swap the inline strip for this modal (strip + datalist removed). Prev 2.1.138: COLOR-RULE APP-PALETTE STRIP (russ 11/18 'no background squares... backgrounds are really what I want to pick from': Chrome's dialog buries/ignores datalist presets and its recent-colors pastels aren't ours): each rule row gains a 🎨 button toggling an in-page swatch strip rendered by US -- two labeled rows straight from styles.css: Backgrounds (page #0f1115, topbar #11131a, card #171923, editor card #1a2030, grid2 #1e2235, badge #1e2230, border #1f2330, button #22263a, grid #2a2f44, button border #2c3150) and Colors (text/muted/greens/blues/amber/orange/reds/purple/white); click = exact hex applied, tooltip names each. Prev 2.1.137: COLOR-RULE EXACT HEX + PRESETS (russ 11/18 'the tool to pick a screen color doesn't seem to pick the exact color I click on': the native eyedropper samples the PHYSICAL screen pixel -- Windows display scaling, ClearType subpixel edges and color-profile conversion shift it a notch off the CSS value; not samplable-around in JS): each color rule gains a synced 7-char hex field (exact entry, validated #rrggbb) and the native picker dialog now offers the app palette as preset swatches via a shared <datalist id=svColorPresets> (green #2faa60, orange #ff9966, grey #9094a1, red #d84a4a, blue #7aa2f7, amber #e0af68, value-green #a8f0a8, link-blue #79c0ff, stop-red #b03030, panel bg #1a2030, purple #9b59b6, white); hint lists the hexes. Prev 2.1.136: STATIC-VAR COLOR RULES (russ 11/18 'I would love for ranges to be picked so a redline crossing number could turn red or purple, whatever I want'): Static Var widget settings gain an ordered 'Value colors' rule list -- each rule is [min..max] -> color (native color picker), blank min/max = open-ended, first match top-down wins, ▲ reorder + ✕ delete, no rules or no match = the classic sign coloring (green +, orange -, grey 0). Rules live in w.opts.colorRules (per-widget, saved with the layout). Pairs with expressions 62ee77a: levelLive static (1 = radar surface measurement, 0 = estimating) + radar FLOOR HANDOFF (below first-detect the gauge no longer pins at ~601 -- dead-reckon carries, clamped under the floor, fusion downward-only) -- a Status widget on levelLive gives LIVE/ESTIMATE coloring with zero new UI. Prev 2.1.135: RADAR TRUST-WINDOW fields (russ 11/17 max-reading campaign 'we must know your max reading': measured clean to dist 215 mm =~ 3120 mL, intermittent clamps 207-212, HARD PIN at 200-201 with the surface still rising = frozen lie ~3250 mL, coinciding with the top of the observable tube; radar_level.py 1.4.0 holds readings <= blindMM like lost echoes so the frozen clamp never reaches the law -- radarOK ages out and fusion coasts on dead-reckon; blindMM default 201 -> 215): Radar editor gains 'Blind gate (mm)' + 'Lost gate (mm)' (505 on this rig: below the tube bottom is impossible, kills the double-bounce) with hint text. Prev 2.1.134: RADAR JUMP-CANCEL fields (russ 11/17 "subtracts the jump size and keeps going from what we know is correct" -- the empty-down jump went UP, tracked the inflow in parallel, then jumped back = alternate-echo lock; radar_level.py 1.3.0 absorbs any med-to-med step > jumpMM into a running offset so the published level continues seamlessly and still tracks motion, the jump-back cancels it, offsetLeakMMS bleeds residual asymmetry, offset resets on >5 s dropout): Radar editor gains 'Jump cancel (mm)' (default 10, 0 = off) + 'Offset leak (mm/s)' (default 0.1) and the live status line now shows offs_mm. Chain: median -> jump-cancel -> slew. Prev 2.1.133: RADAR MAX SLEW field (russ 11/17 "if the height jumps that large amount you need to remove it from the level" -- a jump outlived the median window during the empty-down; radar_level.py 1.2.0 slew-limits the published distance to maxSlewMMS, default 6 mm/s vs ~2.5 mm/s physical max at 500 rpm, so spikes of ANY duration crawl + return with ~zero net level effect, re-seed after >5 s dropout): Radar editor link card gains 'Max slew (mm/s)' (0 = off) with hint text. Prev 2.1.132: RADAR MEDIAN DESPIKE field (russ 11/17 cal run "we had some weird jumps": radar_level.py 1.1.0 publishes the median of the last N good polls -- 1-3 poll sight-tube multipath jumps like 270->293->266 mm never reach the level law; ~1.4 s added lag vs the 25 s fusion tau): Radar editor link card gains 'Median despike (polls)' (medianN, odd 1-15, 1 = off, default 7 =~ 2.8 s) with hint text; PUTs through /api/radar like the rest. Prev 2.1.131: RADAR EDITOR (russ 11/17: 80GHz radar level goes on the rig, server 2.13.44): new top-bar menu entry Radar -> openRadarEditor(): link settings (enabled, EXPLICIT by-id port dropdown from /api/radar/ports plus auto-probe for bench, poll ms, slave, max age s) with a LIVE status line (distance / raw / lost-echo count / poll count from /api/radar/status, 1 s), and a TWO-POINT LEVEL CALIBRATION card driving the SensorMux statics: 1) Capture zero = current distance + entered inventory -> radarZeroMM/radarRefML, 2) Capture slope after adding a known volume -> radarMlPerMM (sanity: >=3 mm of surface motion, slope must be positive); the card mirrors radarZeroMM/radarRefML/radarMlPerMM -> radarLevelML and levelSrcSel live so the switch-over (levelSrcSel=1) is verifiable before trusting it. Save PUTs /api/radar (no recompile -- values travel by static NAME; Setpoints declares radarDistMM/radarAgeS/radarOK + the cal statics). Prev 2.1.130: COUNTERS EDITOR (russ 11/16: Pico MCC-CTR4 four-channel pulse counter for flow meters, server 2.13.43): new top-bar menu entry Counters -> openPicoEditor(): link settings (enabled, port dropdown from /api/pico/ports with auto, poll ms, rate window s) + one card per channel (enabled, name, pulses per unit, Hz offset, units, rate static, total static, debounce us, low-flow cutoff Hz) with a LIVE status line per channel (count / Hz / rate / total from /api/pico/status, 1 s) and Zero buttons; Save PUTs /api/pico (no recompile -- values travel by static name; the statics picoRate0..3/picoTotal0..3 are declared in Setpoints). Prev 2.1.129: RUN-START AMBIENT PROMPT SKIPS ITSELF when a healthy BMP388 is reported by /api/diag (russ 11/16 "yes, skip it": server 2.13.42 re-stamps atmPressRef from the sensor every 10 s, so anything typed there was overwritten within 10 s). A brief green notice shows the barometer reference instead; no sensor or a failed probe (2.5 s timeout) -> the manual prompt exactly as before. New showInfoToast() helper (neutral sibling of showFaultToast). Prev 2.1.128: ZERO DIALOG BAROMETER PANEL (russ 11/16, BMP388 live on the Pi at 0x76, server 2.13.42): live BMP388 readout (psia / inHg / degC from /api/diag, 2 s poll) with one-click BALANCE of the vessel PTs (EvapPress + SteamPress) to the barometer's psia and of every shown TC to its temperature -- confirm dialogs state the preconditions (vessel vented / rig cold-soaked: the sensor reads the air at the Pi) -- plus 'use as Balance To' fills for the manual flow. Set Ambient hint updated: the server re-stamps atmPressRef from the sensor every 10 s, so it only matters with no barometer fitted. New dashboard statics baroPsi / baroTempC (staticvar widgets; full dev layout carries them). Prev 2.1.127: PHONE FIT FIX (russ 11/12: fit mode on small devices left text unscaled, overlapping/hiding graphics): styles.css 1.2.1 sets text-size-adjust 100% (kills mobile-Chrome font boosting inside the zoomed canvas, text now scales fully proportionally with the graphics) + fit-zoom floor 0.25 -> 0.10 so a big layout actually fits a phone. Prev 2.1.126: AUTO ATM CAPTURE REMOVED (russ 11/11: the vessel cannot be its own barometer -- plugged vent gave flat-but-wrong samples; I2C barometer on the Pi coming). MANDATORY run-start ambient prompt: shows current atmPressRef (psia + inHg), accept or enter new inHg; auto-accepts current after 30 s; then the log continue/new question. atm fault popups (atmCalErr/atmDriftErr/atmVentErr) removed with the capture. Prev 2.1.125: FIX run-log prompt showed only one button (el() takes children as an ARRAY 3rd arg -- extra args silently dropped; same latent bug fixed in the atm barometer prompt's Set/Keep buttons). Prev 2.1.124: atmVentErr popup (russ 11/11: dead-vent gate -- prep drift = plugged vent line, keep old ref) + run-press log prompt (continue or new session). Prior 2.1.123: atmDriftErr fault popup (russ 11/6): run-start atmospheric sample kept CLIMBING (vent-line trap held the vessel over ambient with the vent open; committed 14.77 vs true 14.47) -- capture now requires a FLAT sample (atmStabBandPsi over the window, re-arms up to atmSampMaxS) and this popup fires when it never settles; old reference kept. Prev 2.1.122: atmCalErr fault popup (russ 11/5): run-start atmospheric reading rejected -- EvapPress vs SteamPress disagree > atmXdcrTolPsi 0.25 psi; old reference kept, calibrate + restart to re-qualify. Pairs with the RUN-START atmospheric measurement (idle capture retired: on RUN below 90C the rig vents, pumps condensate to empty+15s and demist dry, then reads both transducers for 15s). Prev 2.1.121: evapLowErr fault popup: LOW LEVEL / feed-starve TRIP (russ 11/5: feed-supply suction ran dry, pump moved air, pot boiled down from the 2475 line to sender 0 with nothing watching) -- pairs with the Interlocks watch (RUN <=evapLowTripML 1900 for 45s, or heat-on below the 750 heater mark for 20s -> latched trip). Prev 2.1.120: Zero page: SET AMBIENT button next to the inHg field (russ 11/5) -- POSTs atmPressRef (psi = inHg x 0.4911542) + clears atmRefProv; manual 'I know the pressure right now' path beside the 11/4 cold-idle auto capture. Prev 2.1.119: Stepper library: Accel/Decel columns labelled ms/krpm (DM556RS Pr unit; 6 rps/s = 2778). Prev 2.1.118: WS AUTO-RECONNECT (russ 10/30: tunnel/Pi drops left the UI dead until a manual Connect) -- onclose retries with 1s..15s backoff, instant retry on tab-visible and network-online, button shows 'Reconnecting...'. Prev 2.1.117: SESSION badge self-heals via WS hello (server 2.13.38 sends the active log-session name on every (re)connect; the one-shot session broadcast at acq start has gone to zero clients since acq-at-boot, so late-joining browsers showed a blank badge next to the versions strip -- russ 10/27). Prev 2.1.116: TICK COALESCING + 'dopin' PWM-pin signal kind (russ 10/6: indicators lagged the DO bits; wanted charts of the ACTUAL mist valve on/off next to makeup/super duty). onmessage now stashes the newest tick and processes it on the next animation frame -- a browser that can't keep 25Hz shows the FRESHEST frame instead of replaying a backlog (pairs with server 2.13.37 latest-frame-wins senders; non-tick messages still process in order immediately). New signal kind 'dopin' (frame dopin[] = actual logical pin state for PWM DOs, bridge-phase-accurate): pickable in charts/gauges/indicators/status as "<name> (pin)", listed for PWM-mode channels; readSelection/labelFor/numericKinds/kind lists extended. Indicator on a (pin) signal shows the true switching, no synthesized blink. Prev 2.1.115: Indicator PWM blink now uses the watched DO channel's configured pwmPeriodMs (floor 200ms; was hardcoded 800ms -- the 5s MistValve indicator blinked ~6x faster than the relay, russ 10/2). Free-running phase: period + shot width match the pin, phase may not. Prev 2.1.114: Viewer bundle now carries chart series COLORS (_collectChartColors) so the bokeh viewer inherits the exact colors from the app charts. Pairs with server 2.13.36 + bokeh_viewer 1.1.0 (legend of visible series). Prev 2.1.113: FIX local viewer never opening: the mccviewer: navigation now fires SYNCHRONOUSLY inside the click (Chrome silently drops external-protocol launches once transient user activation is spent on awaited fetches); the scales bundle posts in parallel and viewer_local_launch 1.1.0 retries fetching it. Prev 2.1.112: LOCAL VIEWER: the Viewer button now opens the log viewer on the CLICKING computer via the mccviewer: protocol (bundle_only POST prepares the scales bundle; the per-computer handler from tools/register_viewer_protocol.bat downloads the active/newest session and runs log_viewer.py locally). "Viewer (rig screen)" menu entry keeps the on-server launch. Pairs with server 2.13.34 + viewer_local_launch.py. Prev 2.1.111: condFlowErr fault popup: condensate flowmeter/pump hard-zero TRIP (yCondFlow exactly 0 for condFlowZeroTripS=30s continuous in RUN -> latched trip halts the run; any pulse resets the clock). Pairs with the Interlocks watch. Prev 2.1.110: TOP-BAR DECLUTTER (russ 9/11): only the frequent buttons stay permanent; the rest DOM-move into two pulldowns -- "Layout" (Save/Load/shared Layouts) and "Menu" (grouped: config-calibrate-zero | expr help-expressions | sim | MOD Drv-Scales-PID-Script | viewer-logs-merge | layout dupes | reset totals). Moves preserve all wiring; permanent buttons also get duplicate synthetic rows in the menu. Prev 2.1.109: Reset Totals top-bar button: archive-then-zero the machine lifetime odometers via POST /api/totals/reset (server writes machineTotals_<date>_<time>.json BEFORE zeroing; guard baseline + statics + file move together, no restart). Pairs with server 2.13.32. Prev 2.1.108: SD/DISK SPACE GUARD modal: server broadcasts disk_alert at >=90% logs-volume (1/min + WS hello); any computer can Download-then-delete the closed sessions or Delete-oldest-to-85%; alert clears on ALL watchers when space recovers; Snooze 30min is local. Born of 9/7: 14GB full-rate log filled the SD, logger died mid-run. Pairs with server 2.13.31. Prev 2.1.107: Chart data-popup gains a TIME row: Follow mode = chart time at the cursor, Current mode = newest sample's chart time; same clock as the x-axis labels (respects reset-clocks _chartT0 rebase). Prev 2.1.106: FIX: second shared-layout pick died until F5 -- the click-away close handler survived menu-pick closes and killed the NEXT menu on pointerdown before the click landed; cleanup now lives in _closeLayoutsMenu (every close path unhooks). Prev 2.1.105: SHARED LAYOUT LIBRARY: "Layouts ▾" top-bar menu lists server-stored named layouts (GET /api/layouts) -- any visitor incl. view-only can APPLY one (local act; becomes this browser's last-used); control users also get "Publish current..." (PUT /api/layouts/{name}) and per-entry delete. Pairs with server 2.13.28. Prev 2.1.104: top-bar OSK toggle button (POST /api/ui/keyboard -> server signals wvkbd on the rig display: SIGRTMIN toggle) -- full on-screen QWERTY for the keyboardless kiosk, deterministic (squeekboard/IME chain abandoned after it failed to render on labwc). Prev 2.1.92:  // Close UI button next to Start New Log (closes the kiosk browser on the server machine via window.close + POST /api/ui/close -- keyboardless kiosk escape); script-player bar hidden on all UIs (scripting lives in expressions now; code intact). Prev 2.1.91:  // Config editor gains a LOGGING section: mode full (every tick, dev) / eco (decimated logHz + daily-rotated session_YYYYMMDD.csv + logRetainDays pruning -- self-hosted rigs / Raspberry Pi on SD). Pairs with server 2.13.14 + logger 2.4.0 + app_models 2.5.0. Prev 2.1.90:  // FIX: statustext-widget had no CSS block, so it inherited the base .widget min-width:280px -- the browser clamped the box regardless of the JS resize floor. Own CSS now: min 10x10, no card chrome. Prev 2.1.89:  // Status widget minimum size lowered to 10x10 px (was 24x16) -- tiny fixed-size pills allowed. Prev 2.1.88:  // FIX: resize-handle mousedown no longer ALSO starts a drag (it bubbles up from inside the drag surface; harmless under left-corner snap, but center-anchored snap re-derived the position from the changing width every frame -- the Status widget danced while resizing). Resize now pivots the upper-left, as it always should have. Prev 2.1.87:  // ANCHOR-AWARE grid snap: indicators + status texts snap by their CENTER, labels by their text justification (left/center/right edge) -- auto-sized boxes have text-dependent widths, so left-edge snapping could never line a column up (per russ). Other widgets keep upper-left snap. Prev 2.1.86:  // Status widget gains an EDIT-MODE corner resize grabber (shape-style, hidden when the layout is locked): dragging it switches autoSize off and keeps the user's box (text centers inside -- size it for the LONGEST state so the layout doesn't breathe); "Auto-size to text" checkbox in Settings snaps it back. Prev 2.1.85:  // NEW 'Status' widget (palette 🚦, type 'statustext'): conditional status text for one input signal -- ordered conditions (first match wins), each with its own display text, text color, and background ("All good" white-on-green / "Error Trip" black-on-red); default text/colors when nothing matches; optional outline; font size/bold; chromeless like indicator/label (right-click or double-click to edit) and AUTO-SIZES to the displayed text. Labels + indicators now AUTO-SIZE to their text at the chosen font too (fixed boxes forced abbreviations -- per russ). Prev 2.1.84: Versions strip (top bar) now shows "Expr N" -- the expressions compile counter (server DLL_VERSION, seeded from the highest expressions_vN.dll at boot, +1 on every successful Save/compile); refreshed via showVersions() after each expression Save. Pairs with server 2.13.10 (/api/diag expr_dll). Prev 2.1.83: Start New Log gains a RESET-CLOCKS-TO-T0 option: log t column starts ~0 (server t_zero) and charts clear + rebase their x-axis to 0 (_chartT0). Prev 2.1.82: Start New Log prompts for a session NAME (default = the usual timestamp); posts {name} to /api/logs/close. Prev 2.1.81: fault popups are non-blocking TOASTS (window.alert froze the JS thread -> chart data-popup readings stalled and stayed stale); stacked top-right, dismiss per-fault. Prev 2.1.80: Zero dialog gains THERMOCOUPLES (include:true only, live readings, positional indices) -> /api/zero_tc; AI + TC selections submit together with the shared balance-to value (run separate passes for different targets). Prev 2.1.79: evapLevelErr popup broadened for the FEED-STALL guard (fill-rate feed, sender frozen -> pump not delivering). Prev 2.1.78: condSensErr popup (CondLevel lying but meter counting -> TIMED pumping engaged). Prev 2.1.77: chart data-popup Follow/Current radios get a PER-WIDGET group name (radio groups are document-global -- a shared name:'mode' made all open popups one group, so selecting Current on one blanked the rest). All open data viewers now hold their own mode. Prev 2.1.76: Static Var WIDGET add-dialog + settings dropdowns sorted too (they fetch /api/static_vars separately from the createSignalSelector picker sorted in 2.1.75). Prev 2.1.75: static-var pickers + globals table sorted ALPHABETICALLY (case-insensitive) -- 280+ vars in definition order were unfindable. Prev 2.1.74: condMeterErr popup (condensate pump running, meter counts nothing -> production control blind; warn, not trip). Prev 2.1.73: purgeErr popup (purge not lowering the level -> check pump direction). Prev 2.1.72:  // 2026-07-01: senderErr fault popup -- level-sender open/short (raw 0V/10V) latched trip, pairs with the Interlocks senderErr debounce. evapLevelErr popup reworded for the sender. Prev 2.1.71: DO buttons are purely LOGICAL -- widget 'Active High' checkbox removed (settings shows read-only 'Polarity: from config'); clicks/buzz/boot-off send logical state with NO active_high so the server applies the config Invert once (the widget was a second inversion layer: it converted logical->'physical' itself AND sent active_high=true, so inverted relays showed green-ON at boot and needed double toggles to sync). updateDOButtons colors from the logical do[] directly. Pairs with server 2.13.2 (DOReq/Buzz active_high Optional->None = derive from config) + app_models 2.4.2 pad_board_channels (config editor now always shows all 8 DO / 8 AI / 2 AO / 8 TC pins, include=False spares appended -- the editor only showed the 7 DOs present in config.json). Prev 2.1.70: DO config 'normallyOpen' checkbox -> 'Invert' (binds DigitalOutCfg.invert): drive the physical pin 1 when the expression commands logical 0. The old checkbox never reached the hardware (expression + PWM writes hardcoded active_high=True in server/mcc_bridge); pairs with mcc_bridge 2.5.0 + server 2.13.1 where it now actually works. Manual DO button widgets keep their own NO/NC radios (unchanged). Prev 2.1.69: E-TC DIGITAL INPUTS -- each E-TC board card gets a "Digital Inputs (DIO -> static var)" editor (name/bit/static_var/invert/include, +Add/delete), so a High-Level float switch on the E-TC DIO can be added in-UI (writes boardsetc[].digitalInputs). New evapHighWarn fault popup ("High Level Warning -- feed paused"). Pairs with app_models/mcc_bridge 2.4.0 + server 2.13.0 (read_etc_dins stamps the bit into static.dinEvapHigh -> yEvapHigh). Prev 2.1.68: Two evaporator sight-glass level sensors -- EvapLowLevel (AI6, ~0.75L heater-covered floor) + EvapMidLevel (AI7, ~2.0L operating). Feed holds the level at EvapMid via a slow wet/dry integral (robust to flow-meter bias); prime fills to EvapLow + confirms, heat ramps to EvapMid. evapLevelErr popup reworded to EvapLowLevel. Pairs with the level-rework expressions + config AI6/AI7. Prev 2.1.67: Evaporator level fault popup -- a latched control fault static going 0->1 in the live frame fires a one-shot alert() (FAULT_MSGS/checkFaultPopups); first entry is evapLevelErr "Evaporator Level Error -- possible level-sensor or feed-pump failure". Pairs with expressions: AI:EvapLevel (AI6) wet/dry sensor read as boolean in SensorMux, PRIME won't start heat until the evaporator reads wet, and Interlocks latches evapLevelErr if primed-but-dry. Prev 2.1.66: Counters (CTR) editor enforces one counter per board (E-1608 has a single HW counter CTR0) -- "+ Add CTR" alerts + refuses past the limit (button dimmed), with a hint line. Prev 2.1.65: FIX Counters (CTR) config editor -- "+ Add CTR" now re-renders in place (own ctrBody container + local renderCtr; it was built outside renderBoards() so Add never redrew the row -> looked dead, easy to add dupes), and each counter row gets a delete (X) button. Pairs with /api/config now migrating legacy counter-on-AI -> board.counters so the UI shows the first-class structure. Prev 2.1.64: CTR first-class signal type in the UI -- getAllCounters(), a "Counters (CTR)" config editor section (name/ctr#/K/mode/win/units) with + Add CTR, 'ctr' added to every signal-selection picker (createSignalSelector/labelFor/kind lists/numericKinds), readSelection('ctr') reads state.ctr for live charts, and msg.ctr ingested into state. Counter fields removed from the analog editor (counters are no longer AI). Pairs with the 19-arg CTR DLL (app_models 2.3.0 / mcc_bridge 2.3.0 / expr_to_cpp 3.7.0 / cpp_expr_backend 3.4.0 / expr_engine 2.7.0 / server CTR frame). Prev 2.1.63: analog counter 'mode' selector (rate | total) next to K/win -- exposes AnalogCfg.counter_mode so a counter channel can report a rollover-safe cumulative TOTAL (condensate totalizer / AI:CondTotal) without editing config.json. Pairs with mcc_bridge 2.2.0 + app_models 2.2.0. Prev 2.1.62: LOG REPLAY FIX -- makeTickFromRow now strips the gvar_ prefix on static-var columns (like sv_) so replayed static-var charts get data; previously gvar_simEvapTemp was stored under that literal key while charts look up the bare name (simEvapTemp) -> every static-var chart was empty on log read-back ("almost no data", since the MVR dashboard is mostly sim* statics). Prev 2.1.61: Sim panel gains a "Reset sim to ambient" button -- POSTs static.simReset=1; the MVR System expression snaps the plant + control state back to cold/ambient startup and self-clears (instant cool-down). Prev 2.1.60: PWM DO indicators -- readSelection('do') now returns the RAW value (was boolean'd to 0/1), and the indicator BLINKS when a watched DO holds a partial PWM duty (0<v<1): lit for `duty` of each ~0.8s cycle, solid at full duty, off at 0. Pairs with cpp_expr_backend fix (do_writes carried the raw duty, was thresholded to bool>=1 -> partial duties read as off). Prev 2.1.59: top bar -- removed Logic + Math buttons (handlers kept as harmless no-ops; editor code intact), added a "Sim" button opening a Simulator panel with two checkboxes (Simulate inputs=simEnable, Hardware enabled/HIL=simDriveHW) backed by static vars + a live mode status line so suppressed outputs are never a mystery. Prev 2.1.58: stepper holding-current "Hold Pr" default corrected to Pr5.03 (0x0197, confirmed DM556RS standstill current reg) from the Pr5.01 guess. Prev 2.1.57: drive widget Reset now also zeroes the stepper step count (POST .../zero_position) alongside alarm reset; stepper library editor gains "Hold %" (standstill/holding current as % of peak when idle, blank=drive default) + editable "Hold Pr" register (default Pr5.01, datasheet-unverified). Pairs with stepper_driver 1.7.0 + server.py 2.11.6. Prev 2.1.56: Stepper Units editor gains a "Log IO" checkbox (per-instance inst.io_log -> ctrl.log_io; Modbus TX/RX logging, now OFF by default). Pairs with stepper_driver 1.6.2 + server.py 2.11.4 (undelivered-command warning + stepper on-change cache cleared on rebuild). Prev 2.1.55: NEW unified "MOD Drv" widget (type 'drive') -- pick VFD or stepper in settings then the instance; live status + manual controls (VFD: RPM/Fwd/Rev/Stop/Reset; stepper: velocity/Enable/Fwd/Rev/Stop/Disable/Reset) via /api/{vfd,stepper}/{name}/*. Palette "VFD" button -> "MOD Drv" (old 'vfd' widgets still render). Stepper Units editor gains per-instance Modbus reliability fields (Retries/Gap ms/Reply ms). Pairs with server.py 2.11.3 + stepper_driver 1.6.1. Prev 2.1.54: expression help cheatsheet now lists the SWITCH/CASE/DEFAULT/ENDSWITCH block (pairs with expr_engine.py 2.5.0). Note: the live expr-debug branch colorizer doesn't yet tint SWITCH case bodies (cosmetic only; SWITCH works in both backends). Prev 2.1.53: MOD Drv Save is now SCOPED to the active domain -- VFD tabs save only VFD libs+instances, Stepper tabs save only stepper config+instances (button relabels "Save VFD"/"Save Steppers"). Previously one Save PUT both vfd/instances AND stepper/instances every time, so saving steppers rebuilt + re-commanded the running VFD and surfaced VFD connect results (the "VFD isn't there" flakiness came from that needless rebuild probe). Pair with server.py 2.11.2 (stepper PUT result normalization). Prev 2.1.52: FIX stepper-unit Port column showed "[object Object]" -- the editor appended the portSelectControl() return object (psc) into the cell instead of psc.wrap (the VFD editor already did .wrap correctly). Now el('td',{},psc.wrap). Prev 2.1.51: VFD instance editor gains a "Poll ms" column (per-instance poll_rate_ms; blank/unset shows 250 = 4/sec default, 0 = continuous) -- sets how fast the worker reads the drive over Modbus; saved to vfd_instances.json and applied on rebuild. Prev 2.1.50: chart "Keep×" spinner (1-100, default 4) sets how much history to retain in multiples of the span -- live keeps keep*span of scrollback, paused keeps ~keep*span split around the freeze (so memory is user-bounded; 100 ~= 100 spans). Filter[Hz] box narrowed to make room. Prev 2.1.49: paused charts stay filled -- the live-buffer trim now also honors the Pause-button flag (w.opts.paused), not only the zoom/pan freeze (w.view.paused); a button-paused chart previously kept doing buf.shift() each tick and wiped its left edge as new samples arrived. Span-change trim is skipped while paused too. Pairs with vfd_driver.py worker carry-forward (holds the last-good VFD reading instead of emitting 0 on a missed Modbus read, so .RPM etc. no longer drop to 0 during AO-slider command bursts). Prev 2.1.48: startup VFD comms-health popup (/api/vfd/health) — warns if a configured drive did not answer. Prev 2.1.47:  // 2026-06-15: VFD instance editor Baud column is now a speed dropdown with a →drive button that POSTs /api/vfd/{name}/baud to change the drive's Modbus baud (drive must be idle) and reopen the port. Prev: VFD widget (palette + settings pulldown of instances) showing live RPM/Hz/current/voltage/power/direction/state/fault and Set-RPM/Fwd/Rev/Stop/Reset buttons via /api/vfd/{name}/*; status arrives in the tick frame as state.vfd. COM-port dropdowns in the VFD & Motor editors got a 🔄 refresh button (portSelectControl/fetchSerialPorts) so newly-plugged adapters appear without F5. Prev: VFD config editor (VFDs menu) -- three tabs (Instances/Drives/Motors) backed by /api/vfd/{instances,drives,motors}; instances bind a drive+motor+port via pulldowns populated from the drive & motor libraries, so multiple motors/drives are supported. Pair with server.py 2.8.28 + vfd_driver.py. Prev: Checklist HOSTING support -- WS hello carries a client_id and cl_host messages route to the checklist widget (checklist_widget.js 1.19.0 + server.py 2.8.27). Prev: Checklists now mirror across computers -- relayed check/uncheck events also update a locally-hosted checklist widget (checkbox, times, cursor advance/retreat) via idempotent clApplyRemote hooks in checklist_widget.js 1.18.0. Prev: Layouts are now strictly per-browser -- boot restores THIS machine's last-saved layout from localStorage (or a starter page); Save Layout / Load Layout / color tweaks persist locally; nothing auto-loads or auto-uploads the server copy, so one machine's save can never appear on another. Sharing stays deliberate: layout file + Load Layout. Prev: Layout-sync made diagnosable and honest — Save Layout now alerts when the server mirror actually fails (fetch resolves on HTTP 500, so the old success log lied); server auto-load logs each decision and fetches with cache:no-store; defined the previously-missing saveLayout() as a debounced silent server mirror. Pair with server.py 2.8.24. Prev: FIX for remote computers (plain http origins): crypto.randomUUID only exists in secure contexts, so its use in ensureStarterPage crashed the whole boot on other machines (no auto-connect, no server layout) and broke every add-widget palette button. All id generation now goes through genId(), which falls back to an RFC-4122 v4 UUID built from crypto.getRandomValues. Prev: Multi-select & grouping editing aid — Ctrl+click or rubber-band-drag on empty canvas to select several widgets; dragging any selected widget moves them all with relative offsets preserved (only the grabbed one snaps). Ctrl+G makes the selection a persistent group (groupId, saved in layout) that always moves as one; Ctrl+Shift+G ungroups; also in the right-click menu. Group/multi drags skip bring-to-front so a background shape stays sent-to-back. Prev: hwReady now arrives via a WS hello message on every (re)connect, fixing remote machines whose DO buttons stayed in the un-connected color when the one-shot /api/diag fetch failed at boot. Prev: Multi-computer support — layouts now mirror to the server on Save and auto-load on empty browsers (second machine gets your widgets on open), and check events relay through the server WebSocket so a checklist run on one computer marks charts on every computer. Pair with server.py 2.8.22 + checklist_widget.js 1.17.1. Prev: Cross-window check-event sync via BroadcastChannel — popped-out charts now receive checkmarks from the main-page checklist and a popped-out checklist reaches all windows; new windows pull existing events on open (sync_request). Also fixed: unchecking now removes the live chart mark (the checklist-uncheck listener was missing). Pair with checklist_widget.js 1.17.0. Prev 2026-06-11: Viewer launch now also exports friendly signal names (from config/expr/pid/math caches) and the list of charted columns, so the standalone viewer shows real names and opens with exactly the chart's signals enabled. Plus chart display scales — every chart series' displayScale/displayOffset is collected across all pages, keyed by CSV column name (ai0, tc2, expr5, pid0, bvar_/gvar_ names), and sent with /api/log_viewer/launch so the standalone viewer can toggle between raw CSV values and the chart-style scaled view. Identity transforms (×1 +0) are skipped; first chart wins on duplicates. Pair with server.py 2.8.20 + log_viewer.py 1.1.0.
+const UI_VERSION = "2.1.165";  // JOB EXPORT/IMPORT + RUN IN (russ 12/9 'when I click save as for the job it doesn't bring up a file dialog ... add export and import' / 'Run In:MCC_WEB_UNI ... just the directory above config'): Job Files gets "Export job to PC..." (the Windows Save dialog: you pick name + folder; one file = job sheet + every file) and "Import job from PC..." (recreates it in server/config, asks before replacing anything, then preselects it under Switch job); the top bar shows "Run In: <app folder>" next to the job button. 2.1.164: JOB FILES PROGRESS + PENDING PICKS (russ 12/9 'I turned off many and hit save and nothing seems to have happened ... I need to know something is happening'): picking a file / Not used in the list is now a PENDING change (row turns amber, "N changes not applied yet" bar with Apply / Discard), Save and Save as APPLY pending picks first, the per-row Switch buttons are gone; every action shows live step-by-step progress in a status line on the popup AND on the top-bar job button ("Switching to MIX 5/17...", compiling steps flagged), buttons lock while busy, results show as a green/red status instead of OK popups. 2.1.163: JOB SHEETS (russ 12/9 'I switched a lot to not_used and it just comes back turned on ... put ... the job used [at the top] ... on the job files popup show what the job is ... Save as ... save under the current job name'): a job is now its sheet (job_<NAME>.json, Not used recorded); Job Files shows "Current job: MIX" (amber + what changed when unsaved), "Switch to this job" applies the sheet exactly (Not used stays off), 💾 Save "<current>" with no retyping, and "Save as: ____" (overwrite allowed). Top-bar job chip bigger and set apart. Pairs with server 2.13.50. 2.1.162: JOB BADGE (russ 12/9 'how the heck do I know what I have loaded?'): an always-visible "Job: MIX" chip next to the version strip -- hover lists every active file (or not used), click opens Job Files; refreshed at load and after every switch/save. 2.1.161: JOB FILES: the Job dropdown now pre-selects and labels the job you are RUNNING (most of its files active, config breaks ties) instead of always showing the first one alphabetically (russ 12/9 'I switched to MIX and it always says 24C_Cal'). 2.1.160: JOB FILES: per-role "\u2014 Not used \u2014" (runs empty, never copied into a job; a plain Save is refused until a file is picked), Rename (keeps the role prefix, e.g. motor.json -> motor_mixer.json), whole-job switch turns roles the job lacks to Not used; MOD Drv / Scales / Radar / Counters get a file bar showing which file(s) Save writes + "Save as..." to new named files (russ 12/9 'mod_drv just has "save" so does scales so I couldn't even change the name'). Pairs with server 2.13.49. 2.1.159: JOB FILES: "Save current setup as job" writes EVERY role (radar, pico, scales, MOD Drv libraries/instances, ...) to <stem>_<JOB>.json and makes them active, so a job is a complete set; whole-job switch now names the roles that would stay on their current file (russ 12/9 'MOD Drives and RADAR ... it needs to be loaded with that local file'). Pairs with server 2.13.48. 2.1.158: ACTIVE JOB FILES (russ 12/9 'load config_MIX or config_MVR ... that has to be what is used every time'): editors' Load from File remembers the file NAME and the next Save writes into that named file on the server (PUT ?file=), which becomes the active file for that role (every later Save and every launch). Each editor shows the active file (amber when a Save will switch it). New Menu > Job Files panel: every role's active file, switch to any matching file in server/config, load one from this PC, or switch a whole job (_MIX/_MVR...) at once. Pairs with server 2.13.47. Prev 2.1.157: CHART BACKFILL (russ 12/3 'F5 loses the running charts... phone starts new traces'): on the first live tick every chart seeds span x Keep of history from POST /api/history (the Pi's ACTIVE session CSV) and the x-axis is rebased onto the LOG clock (window._chartT0 = log start) -- F5/phone/second-laptop all show the SAME traces and the SAME running time; 'start a new log' is the only way to zero; continue keeps the clock running. Unlogged kinds (ctr/dopin/math) backfill as NaN gaps. Server 2.13.46 pairs. 2.1.156: radarLinkErr in the toast map + Errors bank (russ 12/3 'I hit run and it started on no RADAR'): radar link dead 10 s with Run commanded = trip; start held in IDLE while dead. 2.1.155: Errors bank CLICK-TO-CLEAR (russ 12/1): clicking a LIT cell posts its latch to 0 -- engine recomputes each tick so an active condition re-trips instantly, a gone fault goes gray; drag-guarded (ignores clicks that moved >6 px), unlit cells inert. Tooltip says so. 2.1.154: FULL trip chain in the toast map + Errors bank (russ 12/1 'All errors should be something you could pick up in the toast map'): evapPErr / steamPErr / vaporOutTErr / floodTrip / superHErr (wet compression) / makeupHtrTrip / makeupHtr2Trip (NEW trip in Interlocks -- heater 2 had none) / superHtrTrip join FAULT_MSGS + FAULT_LABELS; existing banks auto-append them at the end of the cell order. 2.1.153: FIX: faults cell COLORS never applied (russ 12/1 'I can't set the text or background colors... only outline worked'): the update loop's remove-check ran at MOUNT, when the node is still detached (renderPage appends after mount), so the loop exited on tick one and no cell ever got its act/inact colors -- outline only worked because build() paints it. Flag-style everConnected latch now. 2.1.152: FIX: clicking a faults cell popped the explanation toast (leftover v1 click-for-details -- wrong on a draggable bank, russ 12/1 'if I click a rectangle the error pops up????'); cells are inert now, the full text is the native HOVER tooltip. 2.1.151: FIX: faults bank snapped to the DEFAULT 280x180 minimum on first manual resize -- makeDragResize's per-type min table never got 'faults'; now 10x10 like statustext/flag (tiny banks allowed, per russ). 2.1.150: FIX: faults bank could not move/resize -- the makeDragResize dispatch never got a 'faults' branch (chromeless types are wired there per-type), so the bank had NO drag handle; now rides the statustext/flag branch (body = drag, corner grab = manual size). 2.1.149: ERRORS PANEL v3 = chromeless indicator BANK (russ 12/1 'outline the cells (configurable)... no title... right click... just a grid like a bank of rectangular indicators'): faults joins the chromeless family (no header bar/x -- right-click = context menu with settings/close, double-click = settings, whole body drags), cells get configurable outlines (on/off, color, width), AUTO-SIZE to content from font + grid shape (corner grab resizes manually and switches auto-size off), TRIP header now opt-IN. 2.1.148: ERRORS PANEL v2 (russ 12/1 'make it a grid and I can pick the rows and columns, plus... colors... font size... what error is in what cell'): faults widget becomes a configurable GRID -- settings gain Columns / Rows (rows>0 fills down columns) / Font px / Show TRIP header, four cell colors (active+inactive bg/text, universal picker + hex), and a priority-ordered cell list with show/hide; cells rebuild live on any settings change, new FAULT_MSGS keys still auto-append. 2.1.147: ERRORS PANEL widget. 2.1.146: RADAR-ESTIMATE trip toast (radarEstErr). 2.1.145: BRUSHED DC drives (russ 11/30 'add Brushed ... motor 1 or 2 on the same com port'): MOD Drv editor gains Brushed Units + Brushed Motors tabs (drive model, motor library with Max % / Slew / Reverse, COM port + motor CHANNEL so two units can share one Sabertooth), its own Save domain; the Drive widget gets a Brushed DC type (speed %, current, supply V, temp, enable / fwd / rev / stop / disable, command-not-taken fault text); tick frame msg.brushed -> state.brushed. Pairs with server 2.13.45 + brushed_driver 1.0.0. Prev 2.1.144: RADAR v1.6.1 (russ 11/24 'you can see those instantaneous jumps and correct them'): the offset reseed cap now re-anchors at the slew-limiter crawl (keeps pub, zeroes offs) instead of stepping the published distance -- the cap was the last instantaneous-jump source (flicker-leak residue ratcheted offs to the cap every ~4-5 min during the first boiling RUN, each fire a ~550 mL step into the level law); Radar editor hint updated. Prev 2.1.143: RADAR v1.6.0 FIELDS (russ 11/24 'the radar is jumping a lot causing false readings forcing the pump to extremes' + 'add that tracking over jumps up/down, that worked fine before'): Radar editor gains Reacquire confirm (polls) + Reacquire agree band (mm) for radar_level.py 1.6.0 -- after any >5s echo gap, confirmN consecutive in-window readings agreeing within confirmBandMM must arrive before anything publishes or radarOK returns, and a confirmed reacquire KEEPS jump-cancel continuity so a bogus new lock is absorbed into the offset instead of reseeding (offsetMaxMM default 30->60 so one dropout-spanning absorb lives under the cap); link status now shows blind/dbl/reseeds/reacq/pend counters. Prev 2.1.142: FLAG WIDGET (russ 11/24 'we may need a new widget that can display multiple input conditions in one multi-status widget... each can have it's own static and which ever one is true sets the text and colors, if multiple are true show the highest priority'): new 🚩 Flag chromeless widget = Status Text with a SIGNAL PER ROW -- ordered rows checked top-down, first TRUE row shows its text/colors (top = highest priority); 'Hide when no flag is true' (default ON) makes the idle widget fully invisible when the layout is locked and a dashed '⚑ flags' ghost in edit mode so it stays grabbable; ships preloaded with the MVR flag set (purgeErr/evapLevelErr/radarAtFloor red, emptying amber, coldStart blue). Prev 2.1.141: RADAR v1.5.0 FIELDS (russ 11/20 "we have to have mechanisms to catch this until I get a better tube"): Radar editor gains Offset reseed cap (mm) + Double-bounce ratio gate (%) for radar_level.py 1.5.0 (jump-cancel ate -152.8 mm of real level during the 11/20 fill: app 1315 mL vs 75% sight tube), hint text documents the incident + the radarOffsMM static export. Prev 2.1.140: COUNTERS EDITOR FOR PICO FIRMWARE 2.x (russ 11/18 'have the firmware produce 4 timer events per second and those events read the count in the PWM counter... let the pi convert that to LPM'): pi_port/pico_ctr4/main.py 2.0.0 counts in the RP2040 PWM-slice hardware counters (B pins GP1/3/5/7) and streams one W line per timer window; pico_counter.py 2.0.0 listens and averages Hz over rateWindowS. Editor: 'Poll period' -> 'Pico window (ms)', 'Rate window' -> 'Rate average (s)', hint text rewritten, Debounce (us) field REMOVED (no on-Pico debounce in hardware counting), channel headers show the new pins, link status shows windows + fw. Prev 2.1.139: UNIVERSAL COLOR PICKER (russ 11/18 'use the new color picker for every place we can pick colors... like chrome\'s, but with your enhancements'): createColorPicker rewritten -- ALL 9 call sites (chart series, grid, indicator, label, status, shapes, ...) + the static-var color rules now share one modal: APP PALETTE first (backgrounds included, straight from styles.css, hover shows name+hex in a live readout), the standard grid, Chrome\'s native spectrum+eyedropper embedded, synced exact-hex field, current|pending preview pair, and Apply/Cancel -- NOTHING commits until Apply (russ: 'if I click a color, I lose that custom value (no revert)' -- fixed: swatch clicks only select). Static-var rule rows swap the inline strip for this modal (strip + datalist removed). Prev 2.1.138: COLOR-RULE APP-PALETTE STRIP (russ 11/18 'no background squares... backgrounds are really what I want to pick from': Chrome's dialog buries/ignores datalist presets and its recent-colors pastels aren't ours): each rule row gains a 🎨 button toggling an in-page swatch strip rendered by US -- two labeled rows straight from styles.css: Backgrounds (page #0f1115, topbar #11131a, card #171923, editor card #1a2030, grid2 #1e2235, badge #1e2230, border #1f2330, button #22263a, grid #2a2f44, button border #2c3150) and Colors (text/muted/greens/blues/amber/orange/reds/purple/white); click = exact hex applied, tooltip names each. Prev 2.1.137: COLOR-RULE EXACT HEX + PRESETS (russ 11/18 'the tool to pick a screen color doesn't seem to pick the exact color I click on': the native eyedropper samples the PHYSICAL screen pixel -- Windows display scaling, ClearType subpixel edges and color-profile conversion shift it a notch off the CSS value; not samplable-around in JS): each color rule gains a synced 7-char hex field (exact entry, validated #rrggbb) and the native picker dialog now offers the app palette as preset swatches via a shared <datalist id=svColorPresets> (green #2faa60, orange #ff9966, grey #9094a1, red #d84a4a, blue #7aa2f7, amber #e0af68, value-green #a8f0a8, link-blue #79c0ff, stop-red #b03030, panel bg #1a2030, purple #9b59b6, white); hint lists the hexes. Prev 2.1.136: STATIC-VAR COLOR RULES (russ 11/18 'I would love for ranges to be picked so a redline crossing number could turn red or purple, whatever I want'): Static Var widget settings gain an ordered 'Value colors' rule list -- each rule is [min..max] -> color (native color picker), blank min/max = open-ended, first match top-down wins, ▲ reorder + ✕ delete, no rules or no match = the classic sign coloring (green +, orange -, grey 0). Rules live in w.opts.colorRules (per-widget, saved with the layout). Pairs with expressions 62ee77a: levelLive static (1 = radar surface measurement, 0 = estimating) + radar FLOOR HANDOFF (below first-detect the gauge no longer pins at ~601 -- dead-reckon carries, clamped under the floor, fusion downward-only) -- a Status widget on levelLive gives LIVE/ESTIMATE coloring with zero new UI. Prev 2.1.135: RADAR TRUST-WINDOW fields (russ 11/17 max-reading campaign 'we must know your max reading': measured clean to dist 215 mm =~ 3120 mL, intermittent clamps 207-212, HARD PIN at 200-201 with the surface still rising = frozen lie ~3250 mL, coinciding with the top of the observable tube; radar_level.py 1.4.0 holds readings <= blindMM like lost echoes so the frozen clamp never reaches the law -- radarOK ages out and fusion coasts on dead-reckon; blindMM default 201 -> 215): Radar editor gains 'Blind gate (mm)' + 'Lost gate (mm)' (505 on this rig: below the tube bottom is impossible, kills the double-bounce) with hint text. Prev 2.1.134: RADAR JUMP-CANCEL fields (russ 11/17 "subtracts the jump size and keeps going from what we know is correct" -- the empty-down jump went UP, tracked the inflow in parallel, then jumped back = alternate-echo lock; radar_level.py 1.3.0 absorbs any med-to-med step > jumpMM into a running offset so the published level continues seamlessly and still tracks motion, the jump-back cancels it, offsetLeakMMS bleeds residual asymmetry, offset resets on >5 s dropout): Radar editor gains 'Jump cancel (mm)' (default 10, 0 = off) + 'Offset leak (mm/s)' (default 0.1) and the live status line now shows offs_mm. Chain: median -> jump-cancel -> slew. Prev 2.1.133: RADAR MAX SLEW field (russ 11/17 "if the height jumps that large amount you need to remove it from the level" -- a jump outlived the median window during the empty-down; radar_level.py 1.2.0 slew-limits the published distance to maxSlewMMS, default 6 mm/s vs ~2.5 mm/s physical max at 500 rpm, so spikes of ANY duration crawl + return with ~zero net level effect, re-seed after >5 s dropout): Radar editor link card gains 'Max slew (mm/s)' (0 = off) with hint text. Prev 2.1.132: RADAR MEDIAN DESPIKE field (russ 11/17 cal run "we had some weird jumps": radar_level.py 1.1.0 publishes the median of the last N good polls -- 1-3 poll sight-tube multipath jumps like 270->293->266 mm never reach the level law; ~1.4 s added lag vs the 25 s fusion tau): Radar editor link card gains 'Median despike (polls)' (medianN, odd 1-15, 1 = off, default 7 =~ 2.8 s) with hint text; PUTs through /api/radar like the rest. Prev 2.1.131: RADAR EDITOR (russ 11/17: 80GHz radar level goes on the rig, server 2.13.44): new top-bar menu entry Radar -> openRadarEditor(): link settings (enabled, EXPLICIT by-id port dropdown from /api/radar/ports plus auto-probe for bench, poll ms, slave, max age s) with a LIVE status line (distance / raw / lost-echo count / poll count from /api/radar/status, 1 s), and a TWO-POINT LEVEL CALIBRATION card driving the SensorMux statics: 1) Capture zero = current distance + entered inventory -> radarZeroMM/radarRefML, 2) Capture slope after adding a known volume -> radarMlPerMM (sanity: >=3 mm of surface motion, slope must be positive); the card mirrors radarZeroMM/radarRefML/radarMlPerMM -> radarLevelML and levelSrcSel live so the switch-over (levelSrcSel=1) is verifiable before trusting it. Save PUTs /api/radar (no recompile -- values travel by static NAME; Setpoints declares radarDistMM/radarAgeS/radarOK + the cal statics). Prev 2.1.130: COUNTERS EDITOR (russ 11/16: Pico MCC-CTR4 four-channel pulse counter for flow meters, server 2.13.43): new top-bar menu entry Counters -> openPicoEditor(): link settings (enabled, port dropdown from /api/pico/ports with auto, poll ms, rate window s) + one card per channel (enabled, name, pulses per unit, Hz offset, units, rate static, total static, debounce us, low-flow cutoff Hz) with a LIVE status line per channel (count / Hz / rate / total from /api/pico/status, 1 s) and Zero buttons; Save PUTs /api/pico (no recompile -- values travel by static name; the statics picoRate0..3/picoTotal0..3 are declared in Setpoints). Prev 2.1.129: RUN-START AMBIENT PROMPT SKIPS ITSELF when a healthy BMP388 is reported by /api/diag (russ 11/16 "yes, skip it": server 2.13.42 re-stamps atmPressRef from the sensor every 10 s, so anything typed there was overwritten within 10 s). A brief green notice shows the barometer reference instead; no sensor or a failed probe (2.5 s timeout) -> the manual prompt exactly as before. New showInfoToast() helper (neutral sibling of showFaultToast). Prev 2.1.128: ZERO DIALOG BAROMETER PANEL (russ 11/16, BMP388 live on the Pi at 0x76, server 2.13.42): live BMP388 readout (psia / inHg / degC from /api/diag, 2 s poll) with one-click BALANCE of the vessel PTs (EvapPress + SteamPress) to the barometer's psia and of every shown TC to its temperature -- confirm dialogs state the preconditions (vessel vented / rig cold-soaked: the sensor reads the air at the Pi) -- plus 'use as Balance To' fills for the manual flow. Set Ambient hint updated: the server re-stamps atmPressRef from the sensor every 10 s, so it only matters with no barometer fitted. New dashboard statics baroPsi / baroTempC (staticvar widgets; full dev layout carries them). Prev 2.1.127: PHONE FIT FIX (russ 11/12: fit mode on small devices left text unscaled, overlapping/hiding graphics): styles.css 1.2.1 sets text-size-adjust 100% (kills mobile-Chrome font boosting inside the zoomed canvas, text now scales fully proportionally with the graphics) + fit-zoom floor 0.25 -> 0.10 so a big layout actually fits a phone. Prev 2.1.126: AUTO ATM CAPTURE REMOVED (russ 11/11: the vessel cannot be its own barometer -- plugged vent gave flat-but-wrong samples; I2C barometer on the Pi coming). MANDATORY run-start ambient prompt: shows current atmPressRef (psia + inHg), accept or enter new inHg; auto-accepts current after 30 s; then the log continue/new question. atm fault popups (atmCalErr/atmDriftErr/atmVentErr) removed with the capture. Prev 2.1.125: FIX run-log prompt showed only one button (el() takes children as an ARRAY 3rd arg -- extra args silently dropped; same latent bug fixed in the atm barometer prompt's Set/Keep buttons). Prev 2.1.124: atmVentErr popup (russ 11/11: dead-vent gate -- prep drift = plugged vent line, keep old ref) + run-press log prompt (continue or new session). Prior 2.1.123: atmDriftErr fault popup (russ 11/6): run-start atmospheric sample kept CLIMBING (vent-line trap held the vessel over ambient with the vent open; committed 14.77 vs true 14.47) -- capture now requires a FLAT sample (atmStabBandPsi over the window, re-arms up to atmSampMaxS) and this popup fires when it never settles; old reference kept. Prev 2.1.122: atmCalErr fault popup (russ 11/5): run-start atmospheric reading rejected -- EvapPress vs SteamPress disagree > atmXdcrTolPsi 0.25 psi; old reference kept, calibrate + restart to re-qualify. Pairs with the RUN-START atmospheric measurement (idle capture retired: on RUN below 90C the rig vents, pumps condensate to empty+15s and demist dry, then reads both transducers for 15s). Prev 2.1.121: evapLowErr fault popup: LOW LEVEL / feed-starve TRIP (russ 11/5: feed-supply suction ran dry, pump moved air, pot boiled down from the 2475 line to sender 0 with nothing watching) -- pairs with the Interlocks watch (RUN <=evapLowTripML 1900 for 45s, or heat-on below the 750 heater mark for 20s -> latched trip). Prev 2.1.120: Zero page: SET AMBIENT button next to the inHg field (russ 11/5) -- POSTs atmPressRef (psi = inHg x 0.4911542) + clears atmRefProv; manual 'I know the pressure right now' path beside the 11/4 cold-idle auto capture. Prev 2.1.119: Stepper library: Accel/Decel columns labelled ms/krpm (DM556RS Pr unit; 6 rps/s = 2778). Prev 2.1.118: WS AUTO-RECONNECT (russ 10/30: tunnel/Pi drops left the UI dead until a manual Connect) -- onclose retries with 1s..15s backoff, instant retry on tab-visible and network-online, button shows 'Reconnecting...'. Prev 2.1.117: SESSION badge self-heals via WS hello (server 2.13.38 sends the active log-session name on every (re)connect; the one-shot session broadcast at acq start has gone to zero clients since acq-at-boot, so late-joining browsers showed a blank badge next to the versions strip -- russ 10/27). Prev 2.1.116: TICK COALESCING + 'dopin' PWM-pin signal kind (russ 10/6: indicators lagged the DO bits; wanted charts of the ACTUAL mist valve on/off next to makeup/super duty). onmessage now stashes the newest tick and processes it on the next animation frame -- a browser that can't keep 25Hz shows the FRESHEST frame instead of replaying a backlog (pairs with server 2.13.37 latest-frame-wins senders; non-tick messages still process in order immediately). New signal kind 'dopin' (frame dopin[] = actual logical pin state for PWM DOs, bridge-phase-accurate): pickable in charts/gauges/indicators/status as "<name> (pin)", listed for PWM-mode channels; readSelection/labelFor/numericKinds/kind lists extended. Indicator on a (pin) signal shows the true switching, no synthesized blink. Prev 2.1.115: Indicator PWM blink now uses the watched DO channel's configured pwmPeriodMs (floor 200ms; was hardcoded 800ms -- the 5s MistValve indicator blinked ~6x faster than the relay, russ 10/2). Free-running phase: period + shot width match the pin, phase may not. Prev 2.1.114: Viewer bundle now carries chart series COLORS (_collectChartColors) so the bokeh viewer inherits the exact colors from the app charts. Pairs with server 2.13.36 + bokeh_viewer 1.1.0 (legend of visible series). Prev 2.1.113: FIX local viewer never opening: the mccviewer: navigation now fires SYNCHRONOUSLY inside the click (Chrome silently drops external-protocol launches once transient user activation is spent on awaited fetches); the scales bundle posts in parallel and viewer_local_launch 1.1.0 retries fetching it. Prev 2.1.112: LOCAL VIEWER: the Viewer button now opens the log viewer on the CLICKING computer via the mccviewer: protocol (bundle_only POST prepares the scales bundle; the per-computer handler from tools/register_viewer_protocol.bat downloads the active/newest session and runs log_viewer.py locally). "Viewer (rig screen)" menu entry keeps the on-server launch. Pairs with server 2.13.34 + viewer_local_launch.py. Prev 2.1.111: condFlowErr fault popup: condensate flowmeter/pump hard-zero TRIP (yCondFlow exactly 0 for condFlowZeroTripS=30s continuous in RUN -> latched trip halts the run; any pulse resets the clock). Pairs with the Interlocks watch. Prev 2.1.110: TOP-BAR DECLUTTER (russ 9/11): only the frequent buttons stay permanent; the rest DOM-move into two pulldowns -- "Layout" (Save/Load/shared Layouts) and "Menu" (grouped: config-calibrate-zero | expr help-expressions | sim | MOD Drv-Scales-PID-Script | viewer-logs-merge | layout dupes | reset totals). Moves preserve all wiring; permanent buttons also get duplicate synthetic rows in the menu. Prev 2.1.109: Reset Totals top-bar button: archive-then-zero the machine lifetime odometers via POST /api/totals/reset (server writes machineTotals_<date>_<time>.json BEFORE zeroing; guard baseline + statics + file move together, no restart). Pairs with server 2.13.32. Prev 2.1.108: SD/DISK SPACE GUARD modal: server broadcasts disk_alert at >=90% logs-volume (1/min + WS hello); any computer can Download-then-delete the closed sessions or Delete-oldest-to-85%; alert clears on ALL watchers when space recovers; Snooze 30min is local. Born of 9/7: 14GB full-rate log filled the SD, logger died mid-run. Pairs with server 2.13.31. Prev 2.1.107: Chart data-popup gains a TIME row: Follow mode = chart time at the cursor, Current mode = newest sample's chart time; same clock as the x-axis labels (respects reset-clocks _chartT0 rebase). Prev 2.1.106: FIX: second shared-layout pick died until F5 -- the click-away close handler survived menu-pick closes and killed the NEXT menu on pointerdown before the click landed; cleanup now lives in _closeLayoutsMenu (every close path unhooks). Prev 2.1.105: SHARED LAYOUT LIBRARY: "Layouts ▾" top-bar menu lists server-stored named layouts (GET /api/layouts) -- any visitor incl. view-only can APPLY one (local act; becomes this browser's last-used); control users also get "Publish current..." (PUT /api/layouts/{name}) and per-entry delete. Pairs with server 2.13.28. Prev 2.1.104: top-bar OSK toggle button (POST /api/ui/keyboard -> server signals wvkbd on the rig display: SIGRTMIN toggle) -- full on-screen QWERTY for the keyboardless kiosk, deterministic (squeekboard/IME chain abandoned after it failed to render on labwc). Prev 2.1.92:  // Close UI button next to Start New Log (closes the kiosk browser on the server machine via window.close + POST /api/ui/close -- keyboardless kiosk escape); script-player bar hidden on all UIs (scripting lives in expressions now; code intact). Prev 2.1.91:  // Config editor gains a LOGGING section: mode full (every tick, dev) / eco (decimated logHz + daily-rotated session_YYYYMMDD.csv + logRetainDays pruning -- self-hosted rigs / Raspberry Pi on SD). Pairs with server 2.13.14 + logger 2.4.0 + app_models 2.5.0. Prev 2.1.90:  // FIX: statustext-widget had no CSS block, so it inherited the base .widget min-width:280px -- the browser clamped the box regardless of the JS resize floor. Own CSS now: min 10x10, no card chrome. Prev 2.1.89:  // Status widget minimum size lowered to 10x10 px (was 24x16) -- tiny fixed-size pills allowed. Prev 2.1.88:  // FIX: resize-handle mousedown no longer ALSO starts a drag (it bubbles up from inside the drag surface; harmless under left-corner snap, but center-anchored snap re-derived the position from the changing width every frame -- the Status widget danced while resizing). Resize now pivots the upper-left, as it always should have. Prev 2.1.87:  // ANCHOR-AWARE grid snap: indicators + status texts snap by their CENTER, labels by their text justification (left/center/right edge) -- auto-sized boxes have text-dependent widths, so left-edge snapping could never line a column up (per russ). Other widgets keep upper-left snap. Prev 2.1.86:  // Status widget gains an EDIT-MODE corner resize grabber (shape-style, hidden when the layout is locked): dragging it switches autoSize off and keeps the user's box (text centers inside -- size it for the LONGEST state so the layout doesn't breathe); "Auto-size to text" checkbox in Settings snaps it back. Prev 2.1.85:  // NEW 'Status' widget (palette 🚦, type 'statustext'): conditional status text for one input signal -- ordered conditions (first match wins), each with its own display text, text color, and background ("All good" white-on-green / "Error Trip" black-on-red); default text/colors when nothing matches; optional outline; font size/bold; chromeless like indicator/label (right-click or double-click to edit) and AUTO-SIZES to the displayed text. Labels + indicators now AUTO-SIZE to their text at the chosen font too (fixed boxes forced abbreviations -- per russ). Prev 2.1.84: Versions strip (top bar) now shows "Expr N" -- the expressions compile counter (server DLL_VERSION, seeded from the highest expressions_vN.dll at boot, +1 on every successful Save/compile); refreshed via showVersions() after each expression Save. Pairs with server 2.13.10 (/api/diag expr_dll). Prev 2.1.83: Start New Log gains a RESET-CLOCKS-TO-T0 option: log t column starts ~0 (server t_zero) and charts clear + rebase their x-axis to 0 (_chartT0). Prev 2.1.82: Start New Log prompts for a session NAME (default = the usual timestamp); posts {name} to /api/logs/close. Prev 2.1.81: fault popups are non-blocking TOASTS (window.alert froze the JS thread -> chart data-popup readings stalled and stayed stale); stacked top-right, dismiss per-fault. Prev 2.1.80: Zero dialog gains THERMOCOUPLES (include:true only, live readings, positional indices) -> /api/zero_tc; AI + TC selections submit together with the shared balance-to value (run separate passes for different targets). Prev 2.1.79: evapLevelErr popup broadened for the FEED-STALL guard (fill-rate feed, sender frozen -> pump not delivering). Prev 2.1.78: condSensErr popup (CondLevel lying but meter counting -> TIMED pumping engaged). Prev 2.1.77: chart data-popup Follow/Current radios get a PER-WIDGET group name (radio groups are document-global -- a shared name:'mode' made all open popups one group, so selecting Current on one blanked the rest). All open data viewers now hold their own mode. Prev 2.1.76: Static Var WIDGET add-dialog + settings dropdowns sorted too (they fetch /api/static_vars separately from the createSignalSelector picker sorted in 2.1.75). Prev 2.1.75: static-var pickers + globals table sorted ALPHABETICALLY (case-insensitive) -- 280+ vars in definition order were unfindable. Prev 2.1.74: condMeterErr popup (condensate pump running, meter counts nothing -> production control blind; warn, not trip). Prev 2.1.73: purgeErr popup (purge not lowering the level -> check pump direction). Prev 2.1.72:  // 2026-07-01: senderErr fault popup -- level-sender open/short (raw 0V/10V) latched trip, pairs with the Interlocks senderErr debounce. evapLevelErr popup reworded for the sender. Prev 2.1.71: DO buttons are purely LOGICAL -- widget 'Active High' checkbox removed (settings shows read-only 'Polarity: from config'); clicks/buzz/boot-off send logical state with NO active_high so the server applies the config Invert once (the widget was a second inversion layer: it converted logical->'physical' itself AND sent active_high=true, so inverted relays showed green-ON at boot and needed double toggles to sync). updateDOButtons colors from the logical do[] directly. Pairs with server 2.13.2 (DOReq/Buzz active_high Optional->None = derive from config) + app_models 2.4.2 pad_board_channels (config editor now always shows all 8 DO / 8 AI / 2 AO / 8 TC pins, include=False spares appended -- the editor only showed the 7 DOs present in config.json). Prev 2.1.70: DO config 'normallyOpen' checkbox -> 'Invert' (binds DigitalOutCfg.invert): drive the physical pin 1 when the expression commands logical 0. The old checkbox never reached the hardware (expression + PWM writes hardcoded active_high=True in server/mcc_bridge); pairs with mcc_bridge 2.5.0 + server 2.13.1 where it now actually works. Manual DO button widgets keep their own NO/NC radios (unchanged). Prev 2.1.69: E-TC DIGITAL INPUTS -- each E-TC board card gets a "Digital Inputs (DIO -> static var)" editor (name/bit/static_var/invert/include, +Add/delete), so a High-Level float switch on the E-TC DIO can be added in-UI (writes boardsetc[].digitalInputs). New evapHighWarn fault popup ("High Level Warning -- feed paused"). Pairs with app_models/mcc_bridge 2.4.0 + server 2.13.0 (read_etc_dins stamps the bit into static.dinEvapHigh -> yEvapHigh). Prev 2.1.68: Two evaporator sight-glass level sensors -- EvapLowLevel (AI6, ~0.75L heater-covered floor) + EvapMidLevel (AI7, ~2.0L operating). Feed holds the level at EvapMid via a slow wet/dry integral (robust to flow-meter bias); prime fills to EvapLow + confirms, heat ramps to EvapMid. evapLevelErr popup reworded to EvapLowLevel. Pairs with the level-rework expressions + config AI6/AI7. Prev 2.1.67: Evaporator level fault popup -- a latched control fault static going 0->1 in the live frame fires a one-shot alert() (FAULT_MSGS/checkFaultPopups); first entry is evapLevelErr "Evaporator Level Error -- possible level-sensor or feed-pump failure". Pairs with expressions: AI:EvapLevel (AI6) wet/dry sensor read as boolean in SensorMux, PRIME won't start heat until the evaporator reads wet, and Interlocks latches evapLevelErr if primed-but-dry. Prev 2.1.66: Counters (CTR) editor enforces one counter per board (E-1608 has a single HW counter CTR0) -- "+ Add CTR" alerts + refuses past the limit (button dimmed), with a hint line. Prev 2.1.65: FIX Counters (CTR) config editor -- "+ Add CTR" now re-renders in place (own ctrBody container + local renderCtr; it was built outside renderBoards() so Add never redrew the row -> looked dead, easy to add dupes), and each counter row gets a delete (X) button. Pairs with /api/config now migrating legacy counter-on-AI -> board.counters so the UI shows the first-class structure. Prev 2.1.64: CTR first-class signal type in the UI -- getAllCounters(), a "Counters (CTR)" config editor section (name/ctr#/K/mode/win/units) with + Add CTR, 'ctr' added to every signal-selection picker (createSignalSelector/labelFor/kind lists/numericKinds), readSelection('ctr') reads state.ctr for live charts, and msg.ctr ingested into state. Counter fields removed from the analog editor (counters are no longer AI). Pairs with the 19-arg CTR DLL (app_models 2.3.0 / mcc_bridge 2.3.0 / expr_to_cpp 3.7.0 / cpp_expr_backend 3.4.0 / expr_engine 2.7.0 / server CTR frame). Prev 2.1.63: analog counter 'mode' selector (rate | total) next to K/win -- exposes AnalogCfg.counter_mode so a counter channel can report a rollover-safe cumulative TOTAL (condensate totalizer / AI:CondTotal) without editing config.json. Pairs with mcc_bridge 2.2.0 + app_models 2.2.0. Prev 2.1.62: LOG REPLAY FIX -- makeTickFromRow now strips the gvar_ prefix on static-var columns (like sv_) so replayed static-var charts get data; previously gvar_simEvapTemp was stored under that literal key while charts look up the bare name (simEvapTemp) -> every static-var chart was empty on log read-back ("almost no data", since the MVR dashboard is mostly sim* statics). Prev 2.1.61: Sim panel gains a "Reset sim to ambient" button -- POSTs static.simReset=1; the MVR System expression snaps the plant + control state back to cold/ambient startup and self-clears (instant cool-down). Prev 2.1.60: PWM DO indicators -- readSelection('do') now returns the RAW value (was boolean'd to 0/1), and the indicator BLINKS when a watched DO holds a partial PWM duty (0<v<1): lit for `duty` of each ~0.8s cycle, solid at full duty, off at 0. Pairs with cpp_expr_backend fix (do_writes carried the raw duty, was thresholded to bool>=1 -> partial duties read as off). Prev 2.1.59: top bar -- removed Logic + Math buttons (handlers kept as harmless no-ops; editor code intact), added a "Sim" button opening a Simulator panel with two checkboxes (Simulate inputs=simEnable, Hardware enabled/HIL=simDriveHW) backed by static vars + a live mode status line so suppressed outputs are never a mystery. Prev 2.1.58: stepper holding-current "Hold Pr" default corrected to Pr5.03 (0x0197, confirmed DM556RS standstill current reg) from the Pr5.01 guess. Prev 2.1.57: drive widget Reset now also zeroes the stepper step count (POST .../zero_position) alongside alarm reset; stepper library editor gains "Hold %" (standstill/holding current as % of peak when idle, blank=drive default) + editable "Hold Pr" register (default Pr5.01, datasheet-unverified). Pairs with stepper_driver 1.7.0 + server.py 2.11.6. Prev 2.1.56: Stepper Units editor gains a "Log IO" checkbox (per-instance inst.io_log -> ctrl.log_io; Modbus TX/RX logging, now OFF by default). Pairs with stepper_driver 1.6.2 + server.py 2.11.4 (undelivered-command warning + stepper on-change cache cleared on rebuild). Prev 2.1.55: NEW unified "MOD Drv" widget (type 'drive') -- pick VFD or stepper in settings then the instance; live status + manual controls (VFD: RPM/Fwd/Rev/Stop/Reset; stepper: velocity/Enable/Fwd/Rev/Stop/Disable/Reset) via /api/{vfd,stepper}/{name}/*. Palette "VFD" button -> "MOD Drv" (old 'vfd' widgets still render). Stepper Units editor gains per-instance Modbus reliability fields (Retries/Gap ms/Reply ms). Pairs with server.py 2.11.3 + stepper_driver 1.6.1. Prev 2.1.54: expression help cheatsheet now lists the SWITCH/CASE/DEFAULT/ENDSWITCH block (pairs with expr_engine.py 2.5.0). Note: the live expr-debug branch colorizer doesn't yet tint SWITCH case bodies (cosmetic only; SWITCH works in both backends). Prev 2.1.53: MOD Drv Save is now SCOPED to the active domain -- VFD tabs save only VFD libs+instances, Stepper tabs save only stepper config+instances (button relabels "Save VFD"/"Save Steppers"). Previously one Save PUT both vfd/instances AND stepper/instances every time, so saving steppers rebuilt + re-commanded the running VFD and surfaced VFD connect results (the "VFD isn't there" flakiness came from that needless rebuild probe). Pair with server.py 2.11.2 (stepper PUT result normalization). Prev 2.1.52: FIX stepper-unit Port column showed "[object Object]" -- the editor appended the portSelectControl() return object (psc) into the cell instead of psc.wrap (the VFD editor already did .wrap correctly). Now el('td',{},psc.wrap). Prev 2.1.51: VFD instance editor gains a "Poll ms" column (per-instance poll_rate_ms; blank/unset shows 250 = 4/sec default, 0 = continuous) -- sets how fast the worker reads the drive over Modbus; saved to vfd_instances.json and applied on rebuild. Prev 2.1.50: chart "Keep×" spinner (1-100, default 4) sets how much history to retain in multiples of the span -- live keeps keep*span of scrollback, paused keeps ~keep*span split around the freeze (so memory is user-bounded; 100 ~= 100 spans). Filter[Hz] box narrowed to make room. Prev 2.1.49: paused charts stay filled -- the live-buffer trim now also honors the Pause-button flag (w.opts.paused), not only the zoom/pan freeze (w.view.paused); a button-paused chart previously kept doing buf.shift() each tick and wiped its left edge as new samples arrived. Span-change trim is skipped while paused too. Pairs with vfd_driver.py worker carry-forward (holds the last-good VFD reading instead of emitting 0 on a missed Modbus read, so .RPM etc. no longer drop to 0 during AO-slider command bursts). Prev 2.1.48: startup VFD comms-health popup (/api/vfd/health) — warns if a configured drive did not answer. Prev 2.1.47:  // 2026-06-15: VFD instance editor Baud column is now a speed dropdown with a →drive button that POSTs /api/vfd/{name}/baud to change the drive's Modbus baud (drive must be idle) and reopen the port. Prev: VFD widget (palette + settings pulldown of instances) showing live RPM/Hz/current/voltage/power/direction/state/fault and Set-RPM/Fwd/Rev/Stop/Reset buttons via /api/vfd/{name}/*; status arrives in the tick frame as state.vfd. COM-port dropdowns in the VFD & Motor editors got a 🔄 refresh button (portSelectControl/fetchSerialPorts) so newly-plugged adapters appear without F5. Prev: VFD config editor (VFDs menu) -- three tabs (Instances/Drives/Motors) backed by /api/vfd/{instances,drives,motors}; instances bind a drive+motor+port via pulldowns populated from the drive & motor libraries, so multiple motors/drives are supported. Pair with server.py 2.8.28 + vfd_driver.py. Prev: Checklist HOSTING support -- WS hello carries a client_id and cl_host messages route to the checklist widget (checklist_widget.js 1.19.0 + server.py 2.8.27). Prev: Checklists now mirror across computers -- relayed check/uncheck events also update a locally-hosted checklist widget (checkbox, times, cursor advance/retreat) via idempotent clApplyRemote hooks in checklist_widget.js 1.18.0. Prev: Layouts are now strictly per-browser -- boot restores THIS machine's last-saved layout from localStorage (or a starter page); Save Layout / Load Layout / color tweaks persist locally; nothing auto-loads or auto-uploads the server copy, so one machine's save can never appear on another. Sharing stays deliberate: layout file + Load Layout. Prev: Layout-sync made diagnosable and honest — Save Layout now alerts when the server mirror actually fails (fetch resolves on HTTP 500, so the old success log lied); server auto-load logs each decision and fetches with cache:no-store; defined the previously-missing saveLayout() as a debounced silent server mirror. Pair with server.py 2.8.24. Prev: FIX for remote computers (plain http origins): crypto.randomUUID only exists in secure contexts, so its use in ensureStarterPage crashed the whole boot on other machines (no auto-connect, no server layout) and broke every add-widget palette button. All id generation now goes through genId(), which falls back to an RFC-4122 v4 UUID built from crypto.getRandomValues. Prev: Multi-select & grouping editing aid — Ctrl+click or rubber-band-drag on empty canvas to select several widgets; dragging any selected widget moves them all with relative offsets preserved (only the grabbed one snaps). Ctrl+G makes the selection a persistent group (groupId, saved in layout) that always moves as one; Ctrl+Shift+G ungroups; also in the right-click menu. Group/multi drags skip bring-to-front so a background shape stays sent-to-back. Prev: hwReady now arrives via a WS hello message on every (re)connect, fixing remote machines whose DO buttons stayed in the un-connected color when the one-shot /api/diag fetch failed at boot. Prev: Multi-computer support — layouts now mirror to the server on Save and auto-load on empty browsers (second machine gets your widgets on open), and check events relay through the server WebSocket so a checklist run on one computer marks charts on every computer. Pair with server.py 2.8.22 + checklist_widget.js 1.17.1. Prev: Cross-window check-event sync via BroadcastChannel — popped-out charts now receive checkmarks from the main-page checklist and a popped-out checklist reaches all windows; new windows pull existing events on open (sync_request). Also fixed: unchecking now removes the live chart mark (the checklist-uncheck listener was missing). Pair with checklist_widget.js 1.17.0. Prev 2026-06-11: Viewer launch now also exports friendly signal names (from config/expr/pid/math caches) and the list of charted columns, so the standalone viewer shows real names and opens with exactly the chart's signals enabled. Plus chart display scales — every chart series' displayScale/displayOffset is collected across all pages, keyed by CSV column name (ai0, tc2, expr5, pid0, bvar_/gvar_ names), and sent with /api/log_viewer/launch so the standalone viewer can toggle between raw CSV values and the chart-style scaled view. Identity transforms (×1 +0) are skipped; first chart wins on duplicates. Pair with server.py 2.8.20 + log_viewer.py 1.1.0.
 
 /* ----------------------------- popout mode ------------------------------ */
 /* When app.js loads in /popout.html?popout=<widgetId>, we run a stripped-down
@@ -292,9 +292,15 @@ function decimTargetForZoom(zoomRatio) {
 }
 
 /* ==================== FILE LOAD/SAVE HELPERS ==================== */
-// Create a Load button that loads JSON from file
-function createLoadButton(onLoad) {
-  return el('button', {
+// Create a Load button that loads JSON from file.
+// createLoadButton(onLoad) or createLoadButton(role, onLoad): with a job-file
+// role (2.1.158) the picked file's NAME is remembered so the editor's next
+// Save writes into that named server file and makes it the active one; the
+// button then comes wrapped with a tag showing the active file.
+function createLoadButton(a, b) {
+  const role = (typeof a === 'string') ? a : null;
+  const onLoad = role ? b : a;
+  const btn = el('button', {
     className: 'btn',
     onclick: () => {
       const inp = el('input', {type: 'file', accept: '.json'});
@@ -304,6 +310,7 @@ function createLoadButton(onLoad) {
         try {
           const text = await f.text();
           const loaded = JSON.parse(text);
+          if (role) noteLoadedFile(role, f.name);
           onLoad(loaded, f.name);
         } catch(e) {
           alert('Failed to load: ' + e.message);
@@ -312,6 +319,584 @@ function createLoadButton(onLoad) {
       inp.click();
     }
   }, '📁 Load from File');
+  if (!role) return btn;
+  return el('span', {style: 'display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap'}, [btn, activeFileTag(role)]);
+}
+
+/* ==================== ACTIVE JOB FILES (2.1.158, russ 12/9) ==================== */
+// Each config role (config, expressions, pid, radar, ...) is a NAMED file in
+// server/config; the server remembers the active one per role. An editor's
+// Load from File records the picked name here; its next Save sends ?file=name
+// so the server writes that file and makes it active for every later Save
+// and launch.
+const _pendingJobFile = {};   // role -> file name awaiting the next Save
+function noteLoadedFile(role, name) {
+  if (role && name) { _pendingJobFile[role] = name; _refreshJobTags(role); }
+}
+function jobFileUrl(base, role) {
+  const f = _pendingJobFile[role];
+  return f ? base + (base.includes('?') ? '&' : '?') + 'file=' + encodeURIComponent(f) : base;
+}
+/** fetch() for a role's Save: adds ?file= when a file was loaded, surfaces a
+ *  refused file name (HTTP 400) as an error, and clears the pending name once
+ *  the server accepted it. */
+async function jobFileFetch(base, role, opts) {
+  const r = await fetch(jobFileUrl(base, role), opts);
+  if (r.status === 400 || r.status === 409) {
+    let d = '';
+    try { const j = await r.clone().json(); d = j.error || j.detail || ''; } catch {}
+    const hadPending = !!_pendingJobFile[role];
+    delete _pendingJobFile[role]; _refreshJobTags(role);   // don't wedge every later Save
+    throw new Error('not saved -- ' + (d || 'refused') +
+                    (hadPending && r.status === 400 ? '. Save again to write the active file instead, or pick a different name.' : ''));
+  }
+  if (r.ok && _pendingJobFile[role]) { delete _pendingJobFile[role]; _refreshJobTags(role); }
+  return r;
+}
+function activeFileTag(role) {
+  const t = el('span', {className: 'job-file-tag', style: 'font-size:12px;color:var(--muted)'}, '');
+  t.dataset.role = role;
+  _fillJobTag(t);
+  return t;
+}
+function _fillJobTag(t) {
+  const role = t.dataset.role;
+  fetch('/api/active_files', {cache: 'no-store'}).then(r => r.json()).then(d => {
+    const r = (d.roles || []).find(x => x.role === role);
+    if (!r) return;
+    const p = _pendingJobFile[role];
+    if (r.unused && !p) {
+      t.textContent = '\u{1F4C4} not used \u2014 Save is off: use Save as\u2026 or Menu > Job Files';
+      t.style.color = '#f0b429';
+    } else if (p && p !== r.file) {
+      t.textContent = '\u{1F4C4} ' + (r.unused ? 'not used' : r.file) + '  \u2192  Save writes ' + p + ' (becomes the active ' + r.label.toLowerCase() + ' file)';
+      t.style.color = '#f0b429';
+    } else {
+      t.textContent = '\u{1F4C4} ' + r.file;
+      t.style.color = 'var(--muted)';
+    }
+    t.title = 'Active ' + r.label.toLowerCase() + ' file in server/config -- Save writes here, launch opens it. Menu > Job Files to switch.';
+  }).catch(() => {});
+}
+/** PUT a role's body through jobFileFetch and throw on any refusal. */
+async function jobFilePut(base, role, body) {
+  const r = await jobFileFetch(base, role, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  let res = {};
+  try { res = await r.clone().json(); } catch {}
+  if (!r.ok || res.ok === false) throw new Error(res.error || res.detail || ('HTTP ' + r.status));
+  return res;
+}
+
+/** File bar for an editor that saves one or more job-file roles: shows the
+ *  file(s) its Save writes, and "Save as..." -> new named files
+ *  (<stem>_<name>.json) that become the active ones. rolesFn() -> [roles]
+ *  (MOD Drv changes with its tab); saveFn = the editor's own Save. */
+function jobFileBar(rolesFn, saveFn) {
+  const tags = el('span', {style: 'display:inline-flex;gap:12px;flex-wrap:wrap'});
+  const draw = () => { tags.innerHTML = ''; rolesFn().forEach(r => tags.append(activeFileTag(r))); };
+  const btn = el('button', {className: 'btn', title: 'Save to new named file(s) in server/config and make them the active ones', onclick: async () => {
+    let snap;
+    try { snap = await (await fetch('/api/active_files', {cache: 'no-store'})).json(); }
+    catch (e) { alert('Job files fetch failed: ' + e.message); return; }
+    const rs = rolesFn().map(x => snap.roles.find(y => y.role === x)).filter(Boolean);
+    const stems = rs.map(r => r.default.replace(/\.json$/i, ''));
+    const ans = prompt('Save as new file' + (rs.length > 1 ? 's' : '') + ' in server/config.\n' +
+                       'Type a name to add (e.g. mixer or MIX):\n\n' + stems.map(x => x + '_<name>.json').join('\n'), '');
+    if (ans === null) return;
+    const t = ans.trim().replace(/\.json$/i, '');
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(t)) { alert('Name: letters, digits, _ or - (e.g. mixer)'); return; }
+    const names = rs.map(r => r.default.replace(/\.json$/i, '_' + t + '.json'));
+    const over = names.filter((n, i) => rs[i].candidates.some(c => c.toLowerCase() === n.toLowerCase()) &&
+                                        rs[i].file.toLowerCase() !== n.toLowerCase());
+    if (over.length && !confirm('These already exist and will be OVERWRITTEN:\n\n' + over.join('\n') + '\n\nContinue?')) return;
+    rs.forEach((r, i) => noteLoadedFile(r.role, names[i]));
+    await saveFn();
+  }}, '\u{1F4BE} Save as\u2026');
+  draw();
+  const bar = el('div', {className: 'job-file-bar',
+    style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;padding:6px 8px;border:1px solid var(--border,#444);border-radius:6px'},
+    [el('span', {style: 'font-size:12px;color:var(--muted)'}, 'Save writes:'), tags, btn]);
+  bar._redraw = draw;
+  return bar;
+}
+
+/** Current job + whether the loaded files still match its sheet.
+ *  -> {job, modified, diffs: [labels], saved: bool} */
+function _jobState(snap) {
+  const job = snap.job || null;
+  if (!job) return {job: null, modified: false, diffs: [], saved: false};
+  const sheet = (snap.jobs || {})[job];
+  const saved = (snap.sheets || []).some(x => x.toLowerCase() === job.toLowerCase());
+  if (!sheet || !saved) return {job, modified: true, diffs: ['not saved yet'], saved: false};
+  const diffs = [];
+  (snap.roles || []).forEach(r => {
+    if (!(r.role in sheet)) return;
+    const want = sheet[r.role] ? sheet[r.role].toLowerCase() : null;
+    const have = r.unused ? null : (r.file || '').toLowerCase();
+    if (want !== have) diffs.push(r.label);
+  });
+  return {job, modified: diffs.length > 0, diffs, saved: true};
+}
+
+/** Top-bar "Job: MIX" chip: what is loaded, at a glance. */
+async function updateJobBadge() {
+  let b = document.getElementById('jobBadge');
+  if (!b) {
+    const v = document.getElementById('versions');
+    if (!v) return;
+    b = el('button', {id: 'jobBadge', type: 'button', className: 'btn',
+                      style: 'margin-left:22px;padding:3px 14px;font-size:14px;font-weight:700;border-width:2px',
+                      onclick: () => openJobFilesPanel()}, 'Job: \u2026');
+    v.after(b);
+  }
+  let ri = document.getElementById('runInBadge');
+  if (!ri) {
+    ri = el('span', {id: 'runInBadge', style: 'margin-left:14px;font-size:14px;font-weight:700;white-space:nowrap'}, '');
+    b.after(ri);
+  }
+  if (_jobBusy) { b.textContent = '\u23F3 ' + _jobBusy; return; }   // 2.1.164: progress owns the chip
+  try {
+    const snap = await (await fetch('/api/active_files', {cache: 'no-store'})).json();
+    if (snap.runIn) {   // 2.1.165: the app folder this server runs from
+      ri.textContent = '\u{1F4C1} Run In: ' + snap.runIn;
+      ri.title = 'This program runs from\n' + (snap.runInPath || snap.runIn) + '\n(its setup files are in the config folder inside it)';
+    }
+    if (_jobBusy) return;
+    const js = _jobState(snap);
+    b.textContent = '\u{1F4C2} Job: ' + (js.job || 'none') +
+      (js.job && !js.saved ? '  (never saved)' : js.job && js.modified ? '  (changed \u2014 not saved)' : '');
+    b.style.color = (js.job && !js.modified) ? '' : '#f0b429';
+    b.style.borderColor = (js.job && !js.modified) ? 'var(--accent,#4a9eff)' : '#f0b429';
+    b.title = (js.job ? 'Job ' + js.job + (js.modified ? ' -- changed since its last Save: ' + js.diffs.join(', ') : '') : 'No job loaded') +
+      '\n\nLoaded files (click to open Job Files):\n\n' +
+      (snap.roles || []).map(r => r.label + ':  ' + (r.unused ? '\u2014 not used \u2014' : r.file)).join('\n');
+  } catch (e) { b.textContent = '\u{1F4C2} Job: ?'; }
+}
+
+function _refreshJobTags(role) {
+  updateJobBadge();
+  document.querySelectorAll('.job-file-tag').forEach(t => { if (!role || t.dataset.role === role) _fillJobTag(t); });
+}
+
+const JOB_ROLE_API = {
+  config: '/api/config', pid: '/api/pid', scales: '/api/scales', motors: '/api/motors',
+  pico: '/api/pico', radar: '/api/radar', logic: '/api/logic_elements', math: '/api/math_operators',
+  script: '/api/script', vfd_drives: '/api/vfd/drives', vfd_motors: '/api/vfd/motors',
+  vfd_instances: '/api/vfd/instances', stepper_configs: '/api/stepper/configs',
+  stepper_instances: '/api/stepper/instances', brushed_motors: '/api/brushed/configs',
+  brushed_instances: '/api/brushed/instances', expressions: '/api/expressions',
+};
+
+/** Make `name` the active file for `role` and APPLY it, exactly as if that
+ *  editor had saved it. obj = the file content (fetched from server/config
+ *  when omitted, e.g. switching to a file already there). */
+async function applyJobFile(role, name, obj) {
+  if (!obj) {
+    const g = await fetch('/config/' + encodeURIComponent(name), {cache: 'no-store'});
+    if (!g.ok) throw new Error(name + ': HTTP ' + g.status);
+    obj = await g.json();
+  }
+  const r = await fetch(JOB_ROLE_API[role] + '?file=' + encodeURIComponent(name), {
+    method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(obj)});
+  let res = {};
+  try { res = await r.json(); } catch {}
+  if (!r.ok || res.ok === false) throw new Error(res.detail || res.error || ('HTTP ' + r.status));
+  return res;
+}
+
+/** Turn a role OFF (Not used): the server runs it with its empty body. */
+async function setRoleUnused(role) {
+  const g = await fetch('/api/active_files/empty/' + encodeURIComponent(role), {cache: 'no-store'});
+  if (!g.ok) throw new Error('empty body: HTTP ' + g.status);
+  return applyJobFile(role, '__unused__', await g.json());
+}
+
+// ---- Job Files progress (2.1.164, russ 12/9 'You must put some form of
+// progress of loading or saving things on the job files page and up on the top
+// bar where it says Job: none, I need to know something is happening'):
+// one place drives BOTH the popup's status line and the top-bar job button.
+let _jobBusy = null;          // badge text while a job action runs
+let _jobLast = null;          // {text, kind} last finished result, shown on the popup
+function _jobProgress(text, kind, badgeText) {   // kind: 'busy' | 'ok' | 'err'
+  _jobBusy = (kind === 'busy') ? (badgeText || text) : null;
+  if (kind !== 'busy') _jobLast = text ? {text, kind} : null;
+  const b = document.getElementById('jobBadge');
+  if (b) {
+    if (kind === 'busy') {
+      b.textContent = '⏳ ' + (badgeText || text);
+      b.style.color = '#4a9eff'; b.style.borderColor = '#4a9eff';
+    } else updateJobBadge();
+  }
+  const s = document.getElementById('jobStatus');
+  if (s) _paintJobStatus(s, text, kind);
+  document.querySelectorAll('#modal .job-act').forEach(x => { x.disabled = (kind === 'busy'); });
+}
+function _paintJobStatus(s, text, kind) {
+  const icon = {busy: '⏳ ', ok: '✔ ', err: '⚠ '}[kind] || '';
+  s.textContent = text ? icon + text : '';
+  s.style.display = text ? '' : 'none';
+  s.style.color = {busy: '#4a9eff', ok: '#3ecf8e', err: '#ff6b6b'}[kind] || 'var(--muted)';
+  s.style.borderColor = s.style.color;
+}
+/** Run labelled steps in order with live progress; returns error lines. */
+async function _runJobSteps(title, steps) {
+  const errs = [];
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    _jobProgress(title + ' — step ' + (i + 1) + ' of ' + steps.length + ': ' + st.label +
+                 (st.slow ? ' (compiling, can take ~10 s)' : '') + '…',
+                 'busy', title + ' ' + (i + 1) + '/' + steps.length + '…');
+    try { await st.fn(); } catch (e) { errs.push(st.label + ': ' + e.message); }
+  }
+  return errs;
+}
+/** 2.1.165: write text to a file on THIS PC. Chrome/Edge (localhost or
+ *  https): the Windows Save dialog -- you pick the name and the folder.
+ *  Other browsers / plain http: a normal download (Downloads folder, or the
+ *  browser asks where if it is set to). Returns the saved name, or null if
+ *  the dialog was cancelled. */
+async function _saveTextToPc(text, suggested) {
+  if (window.showSaveFilePicker) {
+    let h;
+    try {
+      h = await window.showSaveFilePicker({suggestedName: suggested,
+        types: [{description: 'MCC job file', accept: {'application/json': ['.json']}}]});
+    } catch (e) {
+      if (e && e.name === 'AbortError') return null;
+      throw e;
+    }
+    const w = await h.createWritable();
+    await w.write(text);
+    await w.close();
+    return h.name;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+  a.download = suggested;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return suggested + ' (browser download folder)';
+}
+let _jobPreselect = null;     // job to preselect under "Switch job" (after an import)
+
+// roles whose PUT recompiles the expression DLL (slow)
+const _JOB_SLOW = new Set(['pid', 'scales', 'expressions']);
+
+async function openJobFilesPanel() {
+  let snap;
+  try { snap = await (await fetch('/api/active_files', {cache: 'no-store'})).json(); }
+  catch (e) { alert('Job files fetch failed: ' + e.message); return; }
+  // Refresh IN PLACE after an action: showModal() swaps the content, so the
+  // panel never closes. If the refresh fails the old panel simply stays.
+  const reopen = async () => {
+    try { await openJobFilesPanel(); }
+    catch (e) { _jobProgress('Job Files refresh failed: ' + e.message, 'err'); }
+  };
+  const root = el('div', {style: 'min-width:640px'});
+  root.append(el('h2', {}, '\u{1F4C2} Job Files'));
+  root.append(el('p', {style: 'font-size:12px;color:var(--muted);margin:0 0 10px'},
+    'Each kind of setup file is a named file in server/config. A JOB remembers which file each kind uses (or Not used). ' +
+    'Pick files / Not used in the list below, then Apply or Save. Board changes in the hardware config may still need a server restart, as before.'));
+
+  // ---- current job + live status
+  const jobs = snap.jobs || {};
+  const sheets = new Set((snap.sheets || []).map(x => x.toLowerCase()));
+  const jobNames = Object.keys(jobs);
+  const js = _jobState(snap), cur = js.job;
+  root.append(el('div', {style: 'display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:2px 0 8px'}, [
+    el('span', {style: 'font-size:18px;font-weight:700'}, 'Current job:'),
+    el('span', {style: 'font-size:18px;font-weight:700;color:' + (cur && !js.modified ? 'var(--accent,#4a9eff)' : '#f0b429')}, cur || 'none'),
+    el('span', {style: 'font-size:12px;color:#f0b429'},
+      !cur ? 'no job loaded -- pick files below, then "Save as"'
+           : !js.saved ? 'never saved as a job -- press Save to keep it'
+           : js.modified ? 'changed since its last Save: ' + js.diffs.join(', ') + ' -- press Save to keep' : ''),
+  ]));
+  if (snap.runIn) root.append(el('div', {style: 'font-size:12px;color:var(--muted);margin:-4px 0 8px', title: snap.runInPath || ''},
+    'Running from: ' + (snap.runInPath || snap.runIn) + '  (job files live in its config folder)'));
+  const status = el('div', {id: 'jobStatus',
+    style: 'display:none;font-size:14px;font-weight:600;margin:0 0 10px;padding:6px 10px;border:2px solid;border-radius:6px'});
+  if (_jobBusy) _paintJobStatus(status, _jobBusy, 'busy');
+  else if (_jobLast) _paintJobStatus(status, _jobLast.text, _jobLast.kind);
+  root.append(status);
+
+  // ---- pending row changes (nothing happens until Apply / Save)
+  const pending = {};   // role -> picked value ('__unused__' = not used)
+  const rowOf = {};
+  const pendBar = el('div', {style: 'display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:6px 10px;border:2px dashed #f0b429;border-radius:6px'});
+  const pendText = el('span', {style: 'font-size:13px;color:#f0b429;font-weight:600'}, '');
+  const lineOf = role => {
+    const r = snap.roles.find(x => x.role === role), v = pending[role];
+    return r.label + ' → ' + (v === '__unused__' ? 'not used' : v);
+  };
+  const drawPending = () => {
+    const ks = Object.keys(pending);
+    pendBar.style.display = ks.length ? 'flex' : 'none';
+    pendText.textContent = ks.length + ' change' + (ks.length === 1 ? '' : 's') + ' not applied yet: ' + ks.map(lineOf).join(', ');
+    snap.roles.forEach(r => { if (rowOf[r.role]) rowOf[r.role].style.background = (r.role in pending) ? 'rgba(240,180,41,0.18)' : ''; });
+  };
+  // Apply the pending picks, in role order (config first, expressions last)
+  const applyPending = async (title) => {
+    const steps = snap.roles.filter(r => r.role in pending).map(r => {
+      const v = pending[r.role];
+      return v === '__unused__'
+        ? {label: r.label + ' → not used', fn: () => setRoleUnused(r.role)}
+        : {label: r.label + ' → ' + v, slow: _JOB_SLOW.has(r.role), fn: () => applyJobFile(r.role, v)};
+    });
+    return _runJobSteps(title, steps);
+  };
+  const applyBtn = el('button', {className: 'btn primary job-act', onclick: async () => {
+    const n = Object.keys(pending).length;
+    const errs = await applyPending('Applying ' + n + ' change' + (n === 1 ? '' : 's'));
+    _jobProgress(errs.length ? 'Applied with errors: ' + errs.join(' | ')
+                             : 'Applied ' + n + ' change' + (n === 1 ? '' : 's') + (cur ? ' -- press Save "' + cur + '" to keep them in the job' : ''),
+                 errs.length ? 'err' : 'ok');
+    reopen();
+  }}, '✔ Apply changes');
+  const discardBtn = el('button', {className: 'btn job-act', onclick: () => reopen()}, 'Discard');
+  pendBar.append(pendText, applyBtn, discardBtn);
+
+  // ---- switch to a saved job: its SHEET says exactly which file each kind
+  // uses (or Not used). A files-only job (no sheet yet): kinds it has no file
+  // for are turned to Not used; config/expressions keep their current file.
+  if (jobNames.length) {
+    const sel = el('select', {}, jobNames.map(j => {
+      const o = el('option', {value: j}, j + (sheets.has(j.toLowerCase()) ? '' : '  (files only, never saved)') +
+                                          (j === cur ? '  ← current' : '') +
+                                          (j === _jobPreselect ? '  ← just imported' : ''));
+      if (_jobPreselect ? j === _jobPreselect : j === cur) o.selected = true;
+      return o;
+    }));
+    const go = el('button', {className: 'btn job-act', onclick: async () => {
+      const j = sel.value, files = jobs[j], hasSheet = sheets.has(j.toLowerCase());
+      const plan = snap.roles.map(r => {
+        const f = files[r.role];
+        if (f) return {r, f};
+        if (r.required || (hasSheet && f === undefined)) return {r, keep: true};
+        return {r, off: true};
+      });
+      const ln = p => p.f ? p.r.label + ':  ' + p.f : p.off ? p.r.label + ':  — not used —' : p.r.label + ':  keeps ' + p.r.file;
+      if (!confirm('Switch to job ' + j + ' and apply it now?' +
+                   (Object.keys(pending).length ? '\n\n(Your ' + Object.keys(pending).length + ' unapplied change(s) below are dropped.)' : '') +
+                   '\n\n' + plan.map(ln).join('\n'))) return;
+      const steps = [];
+      for (const p of plan) {   // snap.roles order: config first, expressions last
+        if (p.f) steps.push({label: p.r.label + ' → ' + p.f, slow: _JOB_SLOW.has(p.r.role), fn: () => applyJobFile(p.r.role, p.f)});
+        else if (p.off && !p.r.unused) steps.push({label: p.r.label + ' → not used', fn: () => setRoleUnused(p.r.role)});
+      }
+      steps.push({label: 'recording ' + j + ' as the current job', fn: async () => {
+        const q = await fetch('/api/active_files/current_job', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                               body: JSON.stringify({job: j})});
+        if (!q.ok) throw new Error('HTTP ' + q.status);
+      }});
+      const errs = await _runJobSteps('Switching to ' + j, steps);
+      _jobProgress(errs.length ? 'Switched to ' + j + ' with errors: ' + errs.join(' | ') : 'Now running job ' + j,
+                   errs.length ? 'err' : 'ok');
+      _refreshJobTags();
+      reopen();
+    }}, 'Switch to this job');
+    root.append(el('div', {style: 'display:flex;gap:8px;align-items:center;margin-bottom:10px'},
+      [el('strong', {}, 'Switch job:'), sel, go]));
+  }
+
+  // ---- Save / Save as: unapplied picks are APPLIED FIRST, then the job sheet
+  // records which file EVERY kind uses (Not used included). A kind on a shared
+  // fixed-name file or on another job's file is copied to <stem>_<job>.json.
+  const saveJob = async (j) => {
+    const lj = j.toLowerCase();
+    const after = r => (r.role in pending) ? pending[r.role] : (r.unused ? '__unused__' : r.file);
+    const lines = snap.roles.map(r => {
+      const v = after(r), mark = (r.role in pending) ? '  (change)' : '';
+      if (v === '__unused__') return r.label + ':  — not used —' + mark;
+      const stem = r.default.replace(/\.json$/i, '');
+      const f = v.toLowerCase();
+      const shared = f === r.default.toLowerCase();
+      const other = jobNames.some(o => o.toLowerCase() !== lj && f === (stem + '_' + o + '.json').toLowerCase());
+      return r.label + ':  ' + ((shared || other) ? v + '  → copied to ' + stem + '_' + j + '.json' : v) + mark;
+    });
+    const over = jobNames.some(o => o.toLowerCase() === lj) && sheets.has(lj);
+    if (!confirm((over ? 'Save over job ' + j + '?' : 'Save the current setup as job ' + j + '?') +
+                 '\n\nThe job remembers exactly this (Not used stays off when you switch back):\n\n' + lines.join('\n'))) return;
+    let errs = [];
+    if (Object.keys(pending).length) errs = await applyPending('Saving ' + j + ': applying changes');
+    if (errs.length) {
+      _jobProgress('NOT saved -- some changes failed: ' + errs.join(' | '), 'err');
+      reopen();
+      return;
+    }
+    _jobProgress('Saving job ' + j + '…', 'busy', 'Saving ' + j + '…');
+    try {
+      const q = await fetch('/api/active_files/save_job', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                           body: JSON.stringify({job: j})});
+      const res = await q.json();
+      if (!q.ok || res.ok === false) {
+        const bad = (res.files || []).filter(f => !f.ok);
+        throw new Error(res.error || res.detail || bad.map(f => f.label + ': ' + f.error).join(' | ') || ('HTTP ' + q.status));
+      }
+      const nOff = (res.files || []).filter(f => !f.file).length;
+      _jobProgress('Saved job ' + j + ' (' + (res.files.length - nOff) + ' files, ' + nOff + ' not used)', 'ok');
+    } catch (e) { _jobProgress('Save failed: ' + e.message, 'err'); }
+    _refreshJobTags();
+    reopen();
+  };
+  const saveCur = el('button', {className: 'btn primary job-act', onclick: () => { if (cur) saveJob(cur); }},
+                     '\u{1F4BE} Save' + (cur ? ' "' + cur + '"' : ''));
+  if (!cur) saveCur.title = 'No current job yet -- use Save as';
+  const asName = el('input', {type: 'text', placeholder: 'job name', style: 'width:130px', value: cur || ''});
+  const saveAs = el('button', {className: 'btn job-act', onclick: () => {
+    const j = (asName.value || '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(j)) { alert('Job name: letters, digits, _ or - (e.g. MIX)'); return; }
+    saveJob(j);
+  }}, '\u{1F4BE} Save as');
+  root.append(el('div', {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px'},
+    [saveCur, el('span', {style: 'width:14px'}, ''), el('strong', {}, 'Save as:'), asName, saveAs,
+     el('span', {style: 'font-size:12px;color:var(--muted)'}, 'saving over an existing job name is fine')]));
+
+  // ---- 2.1.165 Export / Import: a whole job as ONE file on this PC
+  const expSel = el('select', {className: 'job-act'}, [
+    el('option', {value: ''}, 'loaded now' + (cur ? ' (' + cur + (js.modified ? ', incl. unsaved changes' : '') + ')' : '')),
+    ...jobNames.filter(j => j !== cur || js.modified).map(j => el('option', {value: j}, j + (sheets.has(j.toLowerCase()) ? '' : '  (files only)')))]);
+  const expBtn = el('button', {className: 'btn job-act', onclick: async () => {
+    if (Object.keys(pending).length &&
+        !confirm('You have ' + Object.keys(pending).length + ' unapplied pick(s) below; the export does NOT include them. Export anyway?')) return;
+    const which = expSel.value;
+    _jobProgress('Exporting ' + (which || cur || 'the loaded setup') + '…', 'busy', 'Exporting…');
+    try {
+      const q = await fetch('/api/active_files/export_job' + (which ? '?job=' + encodeURIComponent(which) : ''), {cache: 'no-store'});
+      const res = await q.json();
+      if (!q.ok || res.ok === false) throw new Error(res.error || res.detail || ('HTTP ' + q.status));
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      const nFiles = Object.keys(res.contents || {}).length;
+      const nOff = Object.values(res.files || {}).filter(f => !f).length;
+      const saved = await _saveTextToPc(JSON.stringify(res, null, 2), 'MCC_job_' + res.job + '_' + stamp + '.json');
+      if (saved === null) { _jobProgress('Export cancelled', 'ok'); return; }
+      _jobProgress('Exported job ' + res.job + ' (' + nFiles + ' files, ' + nOff + ' not used) to ' + saved +
+                   (res.missing && res.missing.length ? ' -- MISSING on disk, left out: ' + res.missing.join(', ') : ''),
+                   (res.missing && res.missing.length) ? 'err' : 'ok');
+    } catch (e) { _jobProgress('Export failed: ' + e.message, 'err'); }
+  }}, '⬇ Export job to PC…');
+  const impBtn = el('button', {className: 'btn job-act', title: 'Pick a job file exported from this or another MCC (e.g. the Pi). It is stored in server/config as a job; nothing is loaded until you Switch to it.', onclick: () => {
+    const inp = el('input', {type: 'file', accept: '.json'});
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      if (!f) return;
+      let b;
+      try { b = JSON.parse(await f.text()); } catch (e) { alert(f.name + ': ' + e.message); return; }
+      if (!b || b.mccJob !== 1 || !b.files || !b.contents) { alert(f.name + ' is not an MCC job export file (made with Export job to PC).'); return; }
+      const lines = snap.roles.map(r => r.label + ':  ' + (b.files[r.role] || '— not used —'));
+      const j = prompt('Import job "' + b.job + '"' + (b.runIn ? ' (exported from ' + b.runIn + (b.exported ? ', ' + b.exported.replace('T', ' ') : '') + ')' : '') +
+                       '\n\n' + lines.join('\n') +
+                       '\n\nImport it as job name (change it to keep both):', b.job || '');
+      if (j === null) return;
+      const name = j.trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(name)) { alert('Job name: letters, digits, _ or - (e.g. MIX)'); return; }
+      const post = async (overwrite) => {
+        const q = await fetch('/api/active_files/import_job', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                             body: JSON.stringify({bundle: b, job: name, overwrite})});
+        return {q, res: await q.json()};
+      };
+      _jobProgress('Importing ' + f.name + ' as job ' + name + '…', 'busy', 'Importing ' + name + '…');
+      try {
+        let {q, res} = await post(false);
+        if (q.status === 409 && res.needOverwrite) {
+          _jobProgress('Import of ' + name + ' is waiting for your answer…', 'busy', 'Import: confirm…');
+          if (!confirm('These already exist in server/config and are DIFFERENT:\n\n' + res.conflicts.join('\n') +
+                       '\n\nReplace them with the ones from ' + f.name + '?\n(Cancel = import nothing; you can import under another job name.)')) {
+            _jobProgress('Import cancelled -- nothing was changed', 'ok');
+            reopen();
+            return;
+          }
+          ({q, res} = await post(true));
+        }
+        if (!q.ok || res.ok === false) throw new Error(res.error || res.detail || ('HTTP ' + q.status));
+        const nf = (res.files || []).filter(x => x.file).length, no = (res.files || []).length - nf;
+        _jobPreselect = res.job;
+        _jobProgress('Imported job ' + res.job + ' (' + nf + ' files, ' + no + ' not used). Nothing changed on the running setup -- ' +
+                     'press "Switch to this job" to load it.', 'ok');
+      } catch (e) { _jobProgress('Import failed: ' + e.message, 'err'); }
+      reopen();
+    };
+    inp.click();
+  }}, '⬆ Import job from PC…');
+  root.append(el('div', {style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px'},
+    [el('strong', {}, 'This PC:'), expSel, expBtn, el('span', {style: 'width:14px'}, ''), impBtn,
+     el('span', {style: 'font-size:12px;color:var(--muted)'}, 'one file holds the whole job (to back up, or carry between the laptop and the Pi)')]));
+  _jobPreselect = null;
+  root.append(pendBar);
+
+  // ---- per-kind table: pick a file or Not used (pending until Apply/Save)
+  const tbl = el('table', {style: 'width:100%;border-collapse:collapse;font-size:13px'});
+  tbl.append(el('tr', {}, ['File type', 'Active now', 'Use', '', ''].map(h =>
+    el('th', {style: 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--border,#444)'}, h))));
+  for (const r of snap.roles) {
+    const now = r.unused ? '__unused__' : r.file;
+    const opts = r.candidates.map(n => {
+      const o = el('option', {value: n}, n);
+      if (n === r.file) o.selected = true;
+      return o;
+    });
+    if (!r.required) {
+      const o = el('option', {value: '__unused__'}, '— Not used —');
+      if (r.unused) o.selected = true;
+      opts.unshift(o);
+    }
+    const sel = el('select', {className: 'job-act'}, opts);
+    sel.onchange = () => {
+      if (sel.value === now) delete pending[r.role]; else pending[r.role] = sel.value;
+      drawPending();
+    };
+    const up = el('button', {className: 'btn job-act', title: 'Pick a .json on THIS computer: it is stored in server/config under its own name and becomes the active file', onclick: () => {
+      const inp = el('input', {type: 'file', accept: '.json'});
+      inp.onchange = async () => {
+        const f = inp.files?.[0];
+        if (!f) return;
+        let obj;
+        try { obj = JSON.parse(await f.text()); } catch (e) { alert(f.name + ': ' + e.message); return; }
+        if (r.candidates.includes(f.name) &&
+            !confirm(f.name + ' already exists in server/config. Overwrite it with the file from this PC?')) return;
+        const errs = await _runJobSteps('Loading ' + f.name,
+          [{label: r.label + ' → ' + f.name, slow: _JOB_SLOW.has(r.role), fn: () => applyJobFile(r.role, f.name, obj)}]);
+        _jobProgress(errs.length ? errs.join(' | ') : r.label + ' now uses ' + f.name, errs.length ? 'err' : 'ok');
+        _refreshJobTags(r.role);
+        reopen();
+      };
+      inp.click();
+    }}, '\u{1F4C1} From PC…');
+    const ren = el('button', {className: 'btn job-act', title: 'Rename the file picked in "Use" (keeps the ' + r.default.replace(/\.json$/i, '') + ' prefix)', onclick: async () => {
+      const n = sel.value;
+      if (n === '__unused__') { alert('Pick a file in "Use" first, then Rename.'); return; }
+      const stem = r.default.replace(/\.json$/i, '');
+      const to = prompt('Rename ' + n + ' to (must start with "' + stem + '", e.g. ' + stem + '_mixer.json):', n);
+      if (to === null || !to.trim() || to.trim() === n) return;
+      _jobProgress('Renaming ' + n + '…', 'busy', 'Renaming…');
+      try {
+        const q = await fetch('/api/active_files/rename', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                          body: JSON.stringify({role: r.role, from: n, to: to.trim()})});
+        const res = await q.json();
+        if (!q.ok || res.ok === false) throw new Error(res.error || res.detail || ('HTTP ' + q.status));
+        _jobProgress('Renamed ' + n + ' → ' + res.file, 'ok');
+      } catch (e) { _jobProgress('Rename failed: ' + e.message, 'err'); }
+      _refreshJobTags(r.role);
+      reopen();
+    }}, 'Rename…');
+    const active = r.unused
+      ? el('span', {style: 'color:var(--muted);font-style:italic'}, 'not used')
+      : el('span', {style: r.exists ? '' : 'color:#f0b429', title: r.exists ? '' : 'not on disk yet -- created on first Save'}, r.file);
+    const tr = el('tr', {}, [
+      el('td', {style: 'padding:4px 6px'}, r.label),
+      el('td', {style: 'padding:4px 6px;font-family:monospace'}, [active]),
+      el('td', {style: 'padding:4px 6px'}, [sel]),
+      el('td', {style: 'padding:4px 6px'}, [ren]),
+      el('td', {style: 'padding:4px 6px'}, [up]),
+    ]);
+    rowOf[r.role] = tr;
+    tbl.append(tr);
+  }
+  root.append(tbl);
+  root.append(el('div', {style: 'display:flex;gap:8px;margin-top:12px'},
+    [el('button', {className: 'btn', onclick: () => closeModal()}, 'Close')]));
+  showModal(root);
+  if (_jobBusy) document.querySelectorAll('#modal .job-act').forEach(x => { x.disabled = true; });
 }
 
 // Create a Save As button that saves JSON to file
@@ -2804,6 +3389,7 @@ function initTopbarMenus() {
   const move = id => { const b = grab(id); if (b) ddMore.append(b); };
   // 1: config / calibrate / zero
   ddMore.append(synth('Config', 'editConfig'));
+  ddMore.append(synth('\u{1F4C2} Job Files', null, () => openJobFilesPanel()));   // 2.1.158 active job files
   move('calibrateAI');
   ddMore.append(synth('\u26A1 Zero', 'zeroAI'));
   ddMore.append(sep());
@@ -3105,6 +3691,7 @@ async function showVersions(){
     }
   }catch{}
   $('#versions').textContent=versions.join(' • ');
+  updateJobBadge();   // 2.1.162: what job is loaded, always visible
 }
 
 function updateConnectBtn(){
@@ -12793,7 +13380,7 @@ async function openConfigForm(providedConfig = null, banner = null){
   }
 
   // Add Load from File button
-  const loadBtn = createLoadButton((loaded, filename) => {    console.log('[CONFIG-DEBUG] Loaded data:', {
+  const loadBtn = createLoadButton('config', (loaded, filename) => {    console.log('[CONFIG-DEBUG] Loaded data:', {
       boards1608: loaded.boards1608 || loaded.board1608,
       boardsetc: loaded.boardsetc || loaded.boardetc,
       analogCount: (loaded.analogs || []).length,
@@ -13303,7 +13890,7 @@ async function openConfigForm(providedConfig = null, banner = null){
   const tcs = tcSections.length > 0 ? el('div', {}, tcSections) : el('div', {}, 'No thermocouples');
 
   const save=el('button',{className:'btn',onclick:async()=>{
-    try{ await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)}); alert('Saved'); }
+    try{ await jobFileFetch('/api/config','config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)}); alert('Saved'); }
     catch(e){ alert('Save failed: '+e.message); }
   }},'Save');
   
@@ -13347,7 +13934,7 @@ async function openPidForm(){
   const title = el('h2', {}, 'PID Loops');
 
   // Add Load from File button
-  const loadBtn = createLoadButton((loaded, filename) => {
+  const loadBtn = createLoadButton('pid', (loaded, filename) => {
     Object.assign(pid, loaded);
     closeModal();
     openPidForm(); // Re-open with loaded data
@@ -13503,7 +14090,7 @@ async function openPidForm(){
   const save=el('button',{className:'btn',onclick:async()=>{
     try{
       console.log('[PID Save] Saving loops:', JSON.stringify(loops, null, 2));
-      await fetch('/api/pid',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({loops: loops})}); 
+      await jobFileFetch('/api/pid','pid',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({loops: loops})}); 
       alert('Saved'); 
     }
     catch(e){ alert('Save failed: '+e.message); }
@@ -13538,7 +14125,7 @@ async function openMotorEditor(){
   const title = el('h2', {}, 'Motor Controllers');
   
   // Load from file button
-  const loadBtn = createLoadButton((loaded, filename) => {
+  const loadBtn = createLoadButton('motors', (loaded, filename) => {
     Object.assign(motor_data, loaded);
     closeModal();
     openMotorEditor(); // Re-open with loaded data
@@ -13658,7 +14245,7 @@ async function openMotorEditor(){
     className: 'btn',
     onclick: async() => {
       try {
-        await fetch('/api/motors', {
+        await jobFileFetch('/api/motors', 'motors', {
           method:'PUT',
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({motors: motors})
@@ -14125,24 +14712,24 @@ async function openVfdEditor(){
   const isBrushedTab = () => activeTab >= 5;
 
   async function doSaveVfd(){
-    await fetch('/api/vfd/drives',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({drives})});
-    await fetch('/api/vfd/motors',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({motors})});
-    const r = await (await fetch('/api/vfd/instances',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({instances})})).json();
+    await jobFilePut('/api/vfd/drives', 'vfd_drives', {drives});
+    await jobFilePut('/api/vfd/motors', 'vfd_motors', {motors});
+    const r = await jobFilePut('/api/vfd/instances', 'vfd_instances', {instances});
     if (!r.ok){ alert('VFD save failed: ' + (r.error||'unknown')); return; }
     const lines = (r.results||[]).map(fmtResult);
     alert('Saved VFD.' + (lines.length ? '\n\n'+lines.join('\n') : ''));
   }
   async function doSaveStepper(){
-    await fetch('/api/stepper/configs',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({configs:stepConfigs})});
-    const sr = await (await fetch('/api/stepper/instances',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({instances:stepInstances})})).json();
+    await jobFilePut('/api/stepper/configs', 'stepper_configs', {configs: stepConfigs});
+    const sr = await jobFilePut('/api/stepper/instances', 'stepper_instances', {instances: stepInstances});
     if (!sr.ok){ alert('Stepper save failed: ' + (sr.error||'unknown')); return; }
     const lines = (sr.results||[]).map(fmtResult);
     alert('Saved steppers.' + (lines.length ? '\n\n'+lines.join('\n') : ''));
   }
 
   async function doSaveBrushed(){
-    await fetch('/api/brushed/configs',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({configs:brConfigs})});
-    const br = await (await fetch('/api/brushed/instances',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({instances:brInstances})})).json();
+    await jobFilePut('/api/brushed/configs', 'brushed_motors', {configs: brConfigs});
+    const br = await jobFilePut('/api/brushed/instances', 'brushed_instances', {instances: brInstances});
     if (!br.ok){ alert('Brushed save failed: ' + (br.error||'unknown')); return; }
     const lines = (br.results||[]).map(fmtResult);
     alert('Saved brushed drives.' + (lines.length ? '\n\n'+lines.join('\n') : ''));
@@ -14153,10 +14740,15 @@ async function openVfdEditor(){
     catch(e){ alert('Save failed: '+e.message); }
   }}, 'Save');
   // Label reflects which domain the current tab will save.
-  function updateSaveLabel(){ if (save) save.textContent = isBrushedTab() ? 'Save Brushed' : (isStepperTab() ? 'Save Steppers' : 'Save VFD'); }
+  let _fileBar = null;   // 2.1.160: which files this tab's Save writes + Save as...
+  function updateSaveLabel(){ if (save) save.textContent = isBrushedTab() ? 'Save Brushed' : (isStepperTab() ? 'Save Steppers' : 'Save VFD'); if (_fileBar) _fileBar._redraw(); }
+  _fileBar = jobFileBar(() => isBrushedTab() ? ['brushed_motors', 'brushed_instances']
+                              : isStepperTab() ? ['stepper_configs', 'stepper_instances']
+                              : ['vfd_drives', 'vfd_motors', 'vfd_instances'],
+                        () => save.click());
 
   draw();
-  root.append(tabBar, panes, el('div',{style:'margin-top:10px'}, save));
+  root.append(_fileBar, tabBar, panes, el('div',{style:'margin-top:10px'}, save));
   showModal(root, ()=>{ renderPage(); });
 }
 
@@ -14371,7 +14963,7 @@ async function openRadarEditor(){
   const save = el('button', {className: 'btn primary', onclick: async () => {
     cfg.port = portSel.value || '';
     try {
-      const r = await fetch('/api/radar', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cfg)});
+      const r = await jobFileFetch('/api/radar', 'radar', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cfg)});
       const res = await r.json();
       if (res.ok) { clearInterval(pollTimer); closeModal(); }
       else alert('Save failed: ' + (res.error || 'unknown'));
@@ -14379,7 +14971,8 @@ async function openRadarEditor(){
   }}, '💾 Save');
   const cancel = el('button', {className: 'btn', onclick: () => { clearInterval(pollTimer); closeModal(); }}, 'Cancel');
 
-  root.append(linkCard, calCard, el('div', {style: 'display:flex;gap:8px;margin-top:8px'}, [save, cancel]));
+  root.append(jobFileBar(() => ['radar'], () => save.click()),
+              linkCard, calCard, el('div', {style: 'display:flex;gap:8px;margin-top:8px'}, [save, cancel]));
   showModal(root, () => { clearInterval(pollTimer); });
 }
 
@@ -14499,7 +15092,7 @@ async function openPicoEditor(){
   const save = el('button', {className: 'btn primary', onclick: async () => {
     cfg.port = portSel.value || 'auto';
     try {
-      const r = await fetch('/api/pico', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cfg)});
+      const r = await jobFileFetch('/api/pico', 'pico', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cfg)});
       const res = await r.json();
       if (res.ok) { clearInterval(pollTimer); closeModal(); }
       else alert('Save failed: ' + (res.error || 'unknown'));
@@ -14513,6 +15106,7 @@ async function openPicoEditor(){
   const cancel = el('button', {className: 'btn', onclick: () => { clearInterval(pollTimer); closeModal(); }}, 'Cancel');
 
   root.append(
+    jobFileBar(() => ['pico'], () => save.click()),
     linkCard,
     el('div', {style: 'overflow:auto;max-height:55vh;margin-top:4px'}, chanWrap),
     el('div', {style: 'display:flex;gap:8px;margin-top:8px'}, [save, zeroAll, cancel])
@@ -14641,13 +15235,17 @@ async function openScalesEditor(){
     // Final safety pass: ensure every scale has a string port before saving.
     scales.forEach(sc => { sc.port = _scalesRepairPort(sc.port, availablePorts); });
     data.scales = scales;
-    const r = await fetch('/api/scales', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
-    const res = await r.json();
+    let res = {};
+    try {
+      const r = await jobFileFetch('/api/scales', 'scales', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+      res = await r.json();
+    } catch (e) { alert('Save failed: ' + e.message); return; }
     if (res.ok) { window.scaleCache = data; closeModal(); renderPage(); }
-    else alert('Save failed: ' + res.error);
+    else alert('Save failed: ' + (res.error || res.detail || 'unknown'));
   }}, '💾 Save');
 
   root.append(
+    jobFileBar(() => ['scales'], () => save.click()),
     addBtn,
     el('div', {style:'overflow:auto;max-height:60vh;margin-top:8px'}, formContainer),
     el('div', {style:'display:flex;gap:8px;margin-top:8px'}, [save])
@@ -14663,7 +15261,7 @@ async function openLEEditor(){
   const root = el('div', {});
   const title = el('h2', {}, 'Logic Elements Editor');
   
-  const loadBtn = createLoadButton((loaded, filename) => {
+  const loadBtn = createLoadButton('logic', (loaded, filename) => {
     Object.assign(le_data, loaded);
     closeModal();
     openLEEditor(); // Re-open with loaded data
@@ -14886,7 +15484,7 @@ async function openLEEditor(){
     className: 'btn',
     onclick: async() => {
       try {
-        await fetch('/api/logic_elements', {
+        await jobFileFetch('/api/logic_elements', 'logic', {
           method:'PUT',
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({elements: elements})
@@ -14921,7 +15519,7 @@ async function openMathEditor(){
   const root = el('div', {});
   const title = el('h2', {}, 'Math Operators Editor');
   
-  const loadBtn = createLoadButton((loaded, filename) => {
+  const loadBtn = createLoadButton('math', (loaded, filename) => {
     Object.assign(math_data, loaded);
     closeModal();
     openMathEditor(); // Re-open with loaded data
@@ -15220,7 +15818,7 @@ async function openMathEditor(){
     className: 'btn',
     onclick: async () => {
       try {
-        const resp = await fetch('/api/math_operators', {
+        const resp = await jobFileFetch('/api/math_operators', 'math', {
           method: 'PUT',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify(math_data)
@@ -16153,6 +16751,7 @@ async function openMathEditor() {
           try {
             const text = await f.text();
             const loaded = JSON.parse(text);
+            noteLoadedFile('math', f.name);
             Object.assign(math_data, loaded);
             alert('Math config loaded! Close and reopen to see changes, or click Save to apply.');
           } catch (e) {
@@ -16306,7 +16905,7 @@ async function openMathEditor() {
       className: 'btn',
       onclick: async () => {
         try {
-          const resp = await fetch('/api/math_operators', {
+          const resp = await jobFileFetch('/api/math_operators', 'math', {
             method: 'PUT',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(math_data)
@@ -16335,7 +16934,7 @@ async function openMathEditor() {
 
     root.append(
         title,
-        el('div', {className: 'row', style: 'gap:8px;margin:12px 0'}, [loadBtn, addUnaryBtn, addBinaryBtn]),
+        el('div', {className: 'row', style: 'gap:8px;margin:12px 0'}, [loadBtn, addUnaryBtn, addBinaryBtn, activeFileTag('math')]),
         container,
         el('div', {className: 'row', style: 'gap:8px;margin-top:20px'}, [saveBtn, downloadBtn])
     );
@@ -16361,6 +16960,7 @@ async function openMathEditor() {
           try {
             const text = await f.text();
             const loaded = JSON.parse(text);
+            noteLoadedFile('script', f.name);
             // Clear and reload events
             events.length = 0;
             const loadedEvents = loaded.events || (Array.isArray(loaded) ? loaded : []);
@@ -16629,7 +17229,7 @@ async function openMathEditor() {
       className: 'btn',
       onclick: async () => {
         try {
-          await fetch('/api/script', {
+          await jobFileFetch('/api/script', 'script', {
             method: 'PUT',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({events})
@@ -16645,7 +17245,7 @@ async function openMathEditor() {
 
     root.append(
         title,
-        el('div', {style: 'display:flex;gap:8px;margin:12px 0'}, [loadBtn, saveAsBtn]),
+        el('div', {style: 'display:flex;gap:8px;margin:12px 0'}, [loadBtn, saveAsBtn, activeFileTag('script')]),
         el('div', {style: 'margin:12px 0'}, [
           el('p', {}, 'Define timed events for automated control. Time is in seconds from script start.'),
           el('p', {style: 'font-size:12px;color:var(--muted)'},
@@ -17098,6 +17698,7 @@ async function openExpressionEditor() {
         try {
           const text = await f.text();
           const loaded = JSON.parse(text);
+          noteLoadedFile('expressions', f.name);
           expressions = loaded.expressions || [];
           renderList();
           if (expressions.length > 0) {
@@ -17111,7 +17712,7 @@ async function openExpressionEditor() {
       inp.click();
     }
   }, '📁 Load from File');
-  topButtons.append(loadBtn);
+  topButtons.append(loadBtn, activeFileTag('expressions'));
   
   const container = el('div', {style: 'display:flex; gap:20px; height:60vh;'});
   
@@ -17391,7 +17992,7 @@ async function openExpressionEditor() {
     className: 'btn',
     onclick: async () => {
       try {
-        const resp = await fetch('/api/expressions', {
+        const resp = await jobFileFetch('/api/expressions', 'expressions', {
           method: 'PUT',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({expressions: expressions})
