@@ -47,3 +47,5 @@ server/config/brushed_instances.json
 server/config/active_files.json
 # scratch folder a NOT USED job role writes into; wiped at every launch
 server/config/_unused/
+# published (shared) layouts -- machine-local; ignored so a git stash -u can never sweep them away again (11/30 Pi stash lost microLayout/jlLayout/largeLayout, recovered 12/10)
+server/config/layouts/
