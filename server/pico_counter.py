@@ -51,7 +51,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "2.0.1"
+VERSION = "2.0.2"  # 2.0.2 (russ 12/11): get_static_writes stamps picoOK (link health) for the serial-link trip
 PICO_VID = 0x2E8A
 NCH = 4
 FW_MAJOR = 2                        # firmware protocol this client speaks
@@ -188,6 +188,13 @@ class PicoCounterManager:
         """{static name: value} for the acq loop to stamp before evaluate()."""
         out = {}
         with self._lock:
+            # 2.0.2 LINK HEALTH (russ 12/11 'stop the rig if any of the ports stop
+            # responding'): picoOK = 1 only while enabled, connected and a window
+            # arrived in the last 2 s (they stream every 250 ms). Stamped even when
+            # disabled (as 0) so the expressions never see a stale 1.
+            lr = self._st.get("last_rx")
+            out["picoOK"] = 1.0 if (self._cfg.get("enabled") and self._st.get("connected")
+                                     and lr and (time.time() - lr) < 2.0) else 0.0
             if not self._cfg.get("enabled"):
                 return out
             for i, cc in enumerate(self._cfg["channels"]):
