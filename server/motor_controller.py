@@ -9,6 +9,8 @@ import time
 from typing import Optional, List, Dict
 import logging
 
+__version__ = "1.0.1"  # 1.0.1 (russ 12/11): list_serial_ports offers /dev/serial/by-id names first
+
 log = logging.getLogger("motor")
 
 class RattmotorYPMC:
@@ -222,12 +224,35 @@ class MotorManager:
 
 
 def list_serial_ports() -> List[Dict[str, str]]:
-    """List available COM ports"""
-    ports = []
+    """List available COM ports.
+
+    1.0.1 (russ 12/11): on Linux every port that has a /dev/serial/by-id name is
+    listed FIRST under that stable name (description notes the current ttyXXX),
+    then the raw device names. The rig pins every adapter by-id because USB
+    renumbering swaps ttyUSB/ttyACM numbers; the UI dropdowns used to offer only
+    raw names, so a saved by-id port was "not in the list" and got silently
+    replaced by the first entry (/dev/ttyS0) on Save -- that is how the VFD lost
+    its link on 12/11 13:24."""
+    import os
+    byid_dir = '/dev/serial/by-id'
+    byid = {}
+    try:
+        for n in sorted(os.listdir(byid_dir)):
+            full = os.path.join(byid_dir, n)
+            byid.setdefault(os.path.realpath(full), []).append(full)
+    except OSError:
+        pass
+    first, rest = [], []
     for port in serial.tools.list_ports.comports():
-        ports.append({
+        for full in byid.get(os.path.realpath(port.device), []):
+            first.append({
+                "port": full,
+                "description": f"{port.description} ({port.device})",
+                "hwid": port.hwid
+            })
+        rest.append({
             "port": port.device,
             "description": port.description,
             "hwid": port.hwid
         })
-    return ports
+    return first + rest
