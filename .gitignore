@@ -49,3 +49,4 @@ server/config/active_files.json
 server/config/_unused/
 # published (shared) layouts -- machine-local; ignored so a git stash -u can never sweep them away again (11/30 Pi stash lost microLayout/jlLayout/largeLayout, recovered 12/10)
 server/config/layouts/
+server/config/demistTotal.json
