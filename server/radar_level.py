@@ -139,7 +139,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = "1.6.1"
+VERSION = "1.7.0"  # 1.7.0 (russ 12/16 pm "don't say the radar is dead when starting up if you are getting communication with it and the water is just below the sight level"): also stamps radarLinkOK (answering: connected and a reply within maxAgeS, echo or not) and radarRawMM (last raw distance, in or out of the trust window) so the expressions can tell "below sight" from "dead link".
 
 try:
     import serial                       # pyserial
@@ -268,6 +268,12 @@ class RadarLevelManager:
             om = (self._cfg.get("offsStatic") or "").strip()
             if om:
                 out[om] = float(self._st.get("offs_mm", 0.0))
+            # 1.7.0: link vs echo. radarLinkOK = the sensor is ANSWERING (any reply within
+            # maxAgeS), radarRawMM = what it last said, even outside the trust window.
+            lr = self._st.get("last_rx") or 0.0
+            out["radarLinkOK"] = 1.0 if (self._st.get("connected") and lr and (now - lr) <= float(self._cfg["maxAgeS"])) else 0.0
+            if self._st.get("raw_mm") is not None:
+                out["radarRawMM"] = float(self._st["raw_mm"])
         return out
 
     def status(self) -> dict:
