@@ -20,8 +20,12 @@ the window length (pollMs) and turns on streaming, then listens:
     rate  = (hz + hzOffset) * 60 / pulsesPerUnit   [units per minute], 0 when hz is 0
             -- the Shineui SMWF-0420A is f = 50*Q - 3 Hz, i.e. 3000 pulses/L and
                hzOffset +3 (its table: 22/47/72/97 Hz at 0.5/1/1.5/2 L/min)
-    total = (host base + Pico total) / pulsesPerUnit   [units]; survives a Pico
-            reboot (total drop => base += last total) and is zeroed by zero().
+    total = (host base + Pico total) / pulsesPerUnit + offset volume   [units];
+            the offset volume adds hzOffset * window / pulsesPerUnit for every
+            window the rate calls flowing (2.0.3: without it the total ran ~11%
+            low at 0.55 L/min -- the SMWF-0420A emits 3 Hz fewer than 50*Q);
+            survives a Pico reboot (total drop => base += last total) and is
+            zeroed by zero().
 
 Values are published by NAME into expression statics (rateStatic / totalStatic),
 exactly like the E-TC digital inputs: the server stamps them before every
@@ -51,7 +55,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-VERSION = "2.0.2"  # 2.0.2 (russ 12/11): get_static_writes stamps picoOK (link health) for the serial-link trip
+VERSION = "2.0.3"  # 2.0.3 (russ 12/16): total adds the hzOffset volume while flowing -- it read ~11% low at 0.55 L/min vs the rate (raw pulses miss the SMWF -3 Hz). 2.0.2 (russ 12/11): get_static_writes stamps picoOK (link health) for the serial-link trip
 PICO_VID = 0x2E8A
 NCH = 4
 FW_MAJOR = 2                        # firmware protocol this client speaks
@@ -84,7 +88,7 @@ def default_config() -> dict:
 
 
 def _blank_channel() -> dict:
-    return {"pico_total": 0, "base": 0, "hz": 0.0, "rate": 0.0, "total": 0.0,
+    return {"pico_total": 0, "base": 0, "hz": 0.0, "rate": 0.0, "total": 0.0, "offs": 0.0,
             "last_n": 0, "dt_ms": 0.0, "last_total": None}
 
 
@@ -181,7 +185,7 @@ class PicoCounterManager:
 
     def _zero_host(self, i: int):
         c = self._ch[i]
-        c["base"] = 0; c["pico_total"] = 0; c["total"] = 0.0; c["last_total"] = None
+        c["base"] = 0; c["pico_total"] = 0; c["total"] = 0.0; c["last_total"] = None; c["offs"] = 0.0
         self._hist[i].clear()
 
     def get_static_writes(self) -> dict:
@@ -409,4 +413,6 @@ class PicoCounterManager:
                 off = float(cc.get("hzOffset") or 0.0)
                 c["hz"] = hz
                 c["rate"] = ((hz + off) * 60.0 / ppu) if hz > 0 else 0.0
-                c["total"] = (c["base"] + t) / ppu
+                if hz > 0:
+                    c["offs"] = c.get("offs", 0.0) + off * dt_s / ppu   # 2.0.3: the -3 Hz the pulses never carry
+                c["total"] = (c["base"] + t) / ppu + c.get("offs", 0.0)

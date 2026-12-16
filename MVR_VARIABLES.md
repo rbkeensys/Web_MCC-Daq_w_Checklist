@@ -31,7 +31,7 @@ user settings.
 | `superheatSet` | 3.0 | 1 | 8 | 2–4 | Vapor superheat setpoint (superheat-PI target), °C. |
 | `evapPressSet` | 14.7 | 10 | 20 | 14.7 | Evaporator pressure reference (psia, informational). |
 | `blowerRpmSet` | 1500 | 800 | 4000 | 1300–2500 | Blower rpm. **Auto** when `autoBlow=1`, else manual. |
-| `feedRpmSet` | 60 | 0 | 300 | 100–300 | Feed-pump motor rpm. **Auto** when `autoFeed=1`, else manual. |
+| `feedSetLpm` | 0.16536 | -1.6536 | 1.6536 | 0–0.8 | Feed flow setpoint the laws write (L/min, SIGNED: negative = pump-back). Was `feedRpmSet` (rpm) before 12/16. |
 | `evapLevelSet` | 1500 | 500 | 4000 | 1200–1800 | Evaporator working-level target (ml) the feed holds. |
 | `autoBlow` | 1 | 0 | 1 | 1 | 1 = blower auto-trims to `productionSet`. |
 | `autoFeed` | 1 | 0 | 1 | 1 | 1 = feed auto-holds evaporator level. |
@@ -41,11 +41,11 @@ user settings.
 | Variable | Default | Min | Max | Typical | Meaning |
 |---|---|---|---|---|---|
 | `mvrPhase` | 0 | 0 | 3 | 0–3 | Phase: 0 IDLE, 1 PRIME, 2 HEAT, 3 RUN. `mvrState` mirrors it. |
-| `feedLPerStep` | 8.96861e-8 | 1e-9 | 1e-5 | ~9e-8 | **FEED PUMP CAL** — L per motor step (200 mL ÷ 223 rev ÷ 10000 steps). |
-| `feedStepsPerRev` | 10000 | 200 | 60000 | 10000 | Motor steps/rev — match driver microstep Pr0.00. `L/min = rpm×stepsPerRev×LPerStep`. |
+| `feedMaxLpm` | 1.6536 | 0 | 3 | 1.65 | Feed authority both directions (L/min). Was `feedRpmMax` 600 rpm. The old stepper cal (`feedLPerStep`/`feedStepsPerRev`, 2.756 mL/rev) is RETIRED 12/16. |
+| `feedGpPct` | 0 | -100 | 100 | 0–60 | **Real** feed gear-pump drive % (signed) from the GearPumps flow servo -- show this, not a speed. `feedFlowMeas` = meter L/min, `feedFlowSp` = setpoint L/min. |
 | `feedPrimeML` | 1500 | 200 | 4000 | 1000–2000 | Volume PRIME dead-reckons before heat (≈half a ~3 L HX side). |
-| `feedPrimeRpm` | 120 | 30 | 300 | 100–200 | Feed rpm during the PRIME fill. |
-| `feedCmdRpm` | 0 | 0 | 300 | 0–300 | **Actual** feed rpm commanded this tick (output). |
+| `feedPrimeLpm` | 1.1024 | 0 | 1.65 | 0.5–1.1 | Feed flow during the PRIME fill (L/min). |
+| `feedCmdLpm` | 0 | -1.65 | 1.65 | 0–0.8 | **Actual** feed flow commanded this tick (L/min, signed) = `feedFlowSp`. |
 | `feedInvEst` | 0 | 0 | 20000 | ~`evapLevelSet` | **Feed-side inventory dead-reckon** (ml): Σ feed-in − Σ calibrated distillate-out. Watch for "getting low". |
 | `blowerMinRpm` | 800 | 0 | 4000 | 800 | Production-control blower clamp (min). |
 | `blowerMaxRpm` | 4000 | 800 | 4000 | 4000 | Production-control blower clamp (max) — overspeed allowed. |
@@ -95,7 +95,7 @@ resume. Controllers read the `*Safe` var, never the raw input.
 | `superheatSet` | `superheatSetMax` (10) | 0 … 10 °C | `superheatSetSafe` → SuperheatControl |
 | `evapTempSet` | `evapTempSetMin` (90), `evapTempSetMax` (110) | 90 … 110 °C | `evapTempSetSafe` → MakeupControl |
 | `blowerRpmSet` | `blowerMaxRpm` (4000) | 0 … 4000 rpm | `blowerRpmSafe` → VFD command |
-| `feedRpmSet` | `feedRpmMax` (300) | 0 … 300 rpm | `feedRpmSafe` → stepper command |
+| `feedSetLpm` | `feedMaxLpm` (1.6536) | ±1.65 L/min | `feedSafeLpm` → `feedFlowSp` → GearPumps servo |
 
 ## 4. Sensor mux — abstracted sensors (`y*`, outputs)
 
@@ -236,6 +236,6 @@ Everything downstream reads only `y*`.
 - **HX volume:** `feedPrimeML` / `evapLevelSet` ≈ 1500 ml ≈ half of one ~3 L
   fluid side of a 100-plate 5×12″ brazed-plate HX (≈0.06 L/channel × ~50
   channels). Tune to the real unit.
-- **Pump cal:** `feedLPerStep` (L/step) × `feedStepsPerRev` (match driver Pr0.00),
-  then `feed L/min = rpm × feedStepsPerRev × feedLPerStep`. Current value:
-  200 mL / 223 rev / 10000 steps = 8.96861e-8 L/step.
+- **Feed units (12/16):** the whole feed law is in **L/min** (signed). The gear pump
+  is flow-servoed on the meter (GearPumps); the old virtual rpm (2.756 mL/rev) is gone.
+  Level-hold gains `kLevHoldP/I/D` are in mL/min per mL (P 1.7914, I 0.16536, D 0.2756).
