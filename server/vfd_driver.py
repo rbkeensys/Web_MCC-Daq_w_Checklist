@@ -51,7 +51,7 @@ Both use the standard Modbus CRC-16 (poly 0xA001, init 0xFFFF, low byte first).
 """
 from __future__ import annotations
 
-__version__ = "1.2.2"  # 1.2.2: GK3000 bus_voltage_scale 1.0 -> 0.1 (reg 0x5002 is 0.1 V units: the rig read 3482 for a ~348 V DC bus on 240 V single-phase, russ 12/11). 1.2.1: file names resolve through self.names (active job files, russ 12/9). 1.2.0: power_scale fixed to yield true WATTS in output_power_w (was emitting kW)
+__version__ = "1.3.0"  # 1.3.0: LINK HEALTH + SERIAL REOPEN (russ 12/18: VFD comms were dead with serial errors and the rig still started): the worker carried the last-good reading forward FOREVER, so "VFD:VFD 1".BUS kept the old ~348 V and vfdOK never dropped. Now: no answered register for LINK_DEAD_S (2 s) = link DOWN -> no carry-forward (every reading None -> 0 downstream), snapshot link_ok False + link_age_s, and every REOPEN_EVERY_S (5 s) the serial port is closed and reopened (a USB adapter that re-enumerated comes back on its by-id path). "VFD:<name>".OK / .LINK read link_ok. 1.2.2: 1.2.2: GK3000 bus_voltage_scale 1.0 -> 0.1 (reg 0x5002 is 0.1 V units: the rig read 3482 for a ~348 V DC bus on 240 V single-phase, russ 12/11). 1.2.1: file names resolve through self.names (active job files, russ 12/9). 1.2.0: power_scale fixed to yield true WATTS in output_power_w (was emitting kW)
 __updated__ = "2026-12-11"
 # 1.1.0: parameter read/write-by-register. param_to_register() per-profile (GK3000
 #   P<g>.<r>->0xF0gr, verified vs manual P0.03/P6.10/PB.16; H100 F<nnn>->hex(nnn); raw
@@ -1245,6 +1245,10 @@ class VFDWorker:
         self._thread = None
         self._overflow_count = 0
         self._last_write_results = {}   # token -> last write status dict
+        # LINK HEALTH (1.3.0): last time ANY status register answered
+        self._last_good = time.monotonic()
+        self._last_reopen = 0.0
+        self._reopens = 0
 
     # ---- public, hot-path-safe API --------------------------------------
     def set_watch(self, tokens):
@@ -1343,6 +1347,16 @@ class VFDWorker:
                 snap["ok"] = False
                 snap["error"] = str(e)
             self._read_watch_into(snap)
+            # LINK HEALTH (1.3.0): any answered status register = the drive is talking
+            _now_m = time.monotonic()
+            if any(snap.get(_k) is not None for _k in
+                   ("output_hz", "bus_voltage_v", "fault_code", "output_current_a")):
+                self._last_good = _now_m
+            _age = _now_m - self._last_good
+            _dead = _age > self.LINK_DEAD_S
+            if _dead and (_now_m - self._last_reopen) >= self.REOPEN_EVERY_S:
+                self._last_reopen = _now_m
+                self._reopen_serial(_age)
             # Carry forward the last-good value for any reading that MISSED this
             # cycle (None) or whose whole read_status() threw (key absent). A
             # missed Modbus read -- common while the bus is busy draining a burst
@@ -1351,8 +1365,9 @@ class VFDWorker:
             # frame. Holding the least-stale sample keeps the trace continuous.
             # A genuine reading of 0 is a real 0 (not None) and is preserved, so
             # this never fabricates motion. Meta flags reflect THIS cycle.
-            _prev = self._snapshot or {}
-            _META = ("ok", "error", "write_fault", "write_fault_token", "drive", "stale")
+            _prev = {} if _dead else (self._snapshot or {})   # a DEAD link carries nothing forward
+            _META = ("ok", "error", "write_fault", "write_fault_token", "drive", "stale",
+                     "link_ok", "link_age_s", "reopens")
             for _k, _pv in _prev.items():
                 if _k in _META or _pv is None:
                     continue
@@ -1387,6 +1402,15 @@ class VFDWorker:
                         self._zero_since.pop(_zk, None)      # recovered / nonzero
             elif self._zero_since:
                 self._zero_since.clear()             # disabled: 0 is real, reset
+            snap["link_ok"] = not _dead
+            snap["link_age_s"] = round(_age, 1)
+            snap["reopens"] = self._reopens
+            if _dead:
+                snap["ok"] = False
+                snap.setdefault("error", f"no Modbus reply for {_age:.0f} s")
+                for _k in ("rpm", "output_hz", "bus_voltage_v", "output_current_a",
+                           "output_voltage_v", "output_power_w"):
+                    snap[_k] = None
             # surface last write fault for expressions
             if self.ctrl._last_write_fault:
                 snap["write_fault"] = self.ctrl._last_write_fault.get("error")
@@ -1403,6 +1427,35 @@ class VFDWorker:
                 # when there is nothing queued; reads still run back-to-back.
                 self._stop.wait(0.001)
         log.info("VFD worker '%s' stopped", self.name)
+
+    LINK_DEAD_S = 2.0      # no answered register this long = link DOWN
+    REOPEN_EVERY_S = 5.0   # while down, close + reopen the serial port this often
+
+    def _reopen_serial(self, age):
+        """Close and reopen the drive's serial port (worker thread only). The
+        controller's own stop-watchdog keeps running; only the port is cycled."""
+        c = self.ctrl
+        self._reopens += 1
+        log.warning("VFD %s: no reply for %.0f s -- reopening %s (attempt %d)",
+                    self.name, age, getattr(c, "port", "?"), self._reopens)
+        print(f"[VFD] {self.name}: link DOWN {age:.0f} s -- reopening {getattr(c, 'port', '?')} (attempt {self._reopens})")
+        try:
+            with c._io_lock:
+                try:
+                    if c.ser is not None:
+                        c.ser.close()
+                except Exception:
+                    pass
+                c.connected = False
+                c.connect(quiet=True)
+        except Exception as e:
+            log.warning("VFD %s reopen failed: %s", self.name, e)
+
+    def link_status(self) -> dict:
+        age = time.monotonic() - self._last_good
+        return {"link_ok": age <= self.LINK_DEAD_S, "link_age_s": round(age, 1),
+                "reopens": self._reopens, "port": getattr(self.ctrl, "port", None),
+                "running": bool(self._thread and self._thread.is_alive())}
 
     def _drain_writes(self):
         """Apply all queued writes (read-before-write + verify in the
@@ -1691,6 +1744,34 @@ class VFDManager:
             if w: w.start()
         return res
 
+    def link_status_all(self) -> dict:
+        """1.3.0: link health per INCLUDED instance (no serial I/O). An included
+        instance with no running worker is reported down."""
+        out = {}
+        workers = getattr(self, "workers", {}) or {}
+        for inst in self.instances:
+            if not inst.get("include"):
+                continue
+            name = inst.get("name", "VFD")
+            w = workers.get(name)
+            if w is None:
+                out[name] = {"link_ok": False, "link_age_s": None, "reopens": 0,
+                             "port": inst.get("port"), "running": False,
+                             "err": "no worker (instance not built / port in use)"}
+            else:
+                out[name] = w.link_status()
+        return out
+
+    def reopen_dead(self) -> list:
+        """Manual Reconnect: force an immediate port reopen on every down link."""
+        done = []
+        for name, w in (getattr(self, "workers", {}) or {}).items():
+            st = w.link_status()
+            if not st["link_ok"]:
+                w._last_reopen = 0.0     # the worker reopens on its next cycle
+                done.append(name)
+        return done
+
     def snapshot_all(self) -> dict:
         """Latest published snapshot for every drive -- in-memory, NO serial
         I/O. This is what the acquisition loop / expression signal_state should
@@ -1730,7 +1811,7 @@ _VFD_STATUS_PROPS = {
     "RPM", "HZ", "FREQ", "CURRENT", "AMPS", "I", "VOLTAGE", "V",
     "BUS", "BUSV", "DC", "POWER", "W", "TORQUE", "TQ", "NM", "TEMP", "TEMPERATURE",
     "ENABLED", "RUNNING", "REVERSE", "REV", "FAULT", "FAULTCODE",
-    "WRITEFAULT",
+    "WRITEFAULT", "OK", "LINK",
 }
 
 # Command write-targets ("VFD:Name.ENABLE"=1 etc.) -- these are NOT pollable

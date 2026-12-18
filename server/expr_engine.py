@@ -26,7 +26,7 @@ VERSION 2.0 Changes:
 - Added buttonVars support for reading frontend button states
 - buttonVars are read-only in expressions (set by UI buttons)
 """
-__version__ = "2.8.0"  # BRUSH (brushed DC drive) signal type: "BRUSH:Name.SPEED" = pct / .ENABLE / .STOP writes queue to the brushed manager (vfd_writes tagged manager='brushed'), "BRUSH:Name".CURRENT etc. read signal_state['brushed'] (russ 11/30, Sabertooth 2x32). Prev 2.7.0: CTR (hardware counter) signal type: "CTR:Name" resolves via ctr_list/ctr in the Evaluator cache + slow path (read-only input, parallel to AI/TC)
+__version__ = "2.8.1"  # 2.8.1: "VFD:Name".OK / .LINK read the worker link_ok (vfd_driver 1.3.0, russ 12/18). 2.8.0: BRUSH (brushed DC drive) signal type: "BRUSH:Name.SPEED" = pct / .ENABLE / .STOP writes queue to the brushed manager (vfd_writes tagged manager='brushed'), "BRUSH:Name".CURRENT etc. read signal_state['brushed'] (russ 11/30, Sabertooth 2x32). Prev 2.7.0: CTR (hardware counter) signal type: "CTR:Name" resolves via ctr_list/ctr in the Evaluator cache + slow path (read-only input, parallel to AI/TC)
 __updated__ = "2026-06-23"  # 2.6.0: new math fns rand() (uniform [0,1)), randn() (standard normal), floor/ceil/round, sign() -- for dithering/noise modeling. C++ path uses xorshift32 helpers (expr_rand/expr_randn/expr_sign); both backends case-insensitive. 2.5.0: SWITCH/CASE/DEFAULT/ENDSWITCH keyword block added (parse_switch). Pure parser-level desugar into the existing IF/ELSE-IF/ELSE AST -- no new eval or codegen, so the Python evaluator AND the C++ transpiler (which reuse this Lexer/Parser) both get it identically. No fall-through (CASE is independent; no break). SWITCH/CASE/DEFAULT/ENDSWITCH are now reserved words. 2.4.0: DO_ASSIGN records the RAW value (threshold/PWM-duty applied at write time). 2.3.0: added STEP: stepper-drive reads/status/commands (mirrors VFD:, routed to the stepper manager via manager='stepper' tag). 2.2.0: Python evaluator now supports print()/printf() (printf-style logging to stdout with [EXPR] prefix, matching the compiled C++ path); a leading message/format string is handled and %-formatted with the numeric args. Fixes "Unknown function: print" in the Python fallback path. Also added VFD: status reads (RPM/HZ/CURRENT/...).
 
 import re
@@ -983,7 +983,8 @@ class Evaluator:
         'VOLTAGE':'output_voltage_v','V':'output_voltage_v','BUS':'bus_voltage_v',
         'BUSV':'bus_voltage_v','DC':'bus_voltage_v','POWER':'output_power_w','W':'output_power_w',
         'TEMP':'drive_temp_c','TEMPERATURE':'drive_temp_c','ENABLED':'enabled','RUNNING':'enabled',
-        'REVERSE':'__rev__','REV':'__rev__','FAULT':'faulted','FAULTCODE':'fault_code','WRITEFAULT':'__wf__'}
+        'REVERSE':'__rev__','REV':'__rev__','FAULT':'faulted','FAULTCODE':'fault_code','WRITEFAULT':'__wf__',
+        'OK':'link_ok','LINK':'link_ok'}
     _VFD_CMD_TOKENS = {"ENABLE","DISABLE","RUN","STOP","RPM","HZ","FREQ","DIR","DIRECTION","REVERSE","REV","FORWARD","FWD","FAULT_RESET","RESET"}
     @classmethod
     def _split_vfd_ref(cls, value):

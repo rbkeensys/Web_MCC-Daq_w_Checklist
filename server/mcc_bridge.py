@@ -1,8 +1,9 @@
 # server/mcc_bridge.py
-__version__ = "2.6.7"  # pwm_pin_states(now): logical pin state (0/1) each PWM DO is driving at `now` -- computed from (period, duty), the same formula pwm_step uses, so it is correct even in sim dry-run where pwm_step is skipped. Server 2.13.37 ships it in the tick frame as dopin[] so charts/indicators can show the ACTUAL valve/heater switching instead of the duty. Prev 2.6.6: REUSE healthy uldaq handles in open(): close/reconnect cycled the E-1608 outputs through power-on state (relays blipped ON at every acq start). A handle that answers a probe read keeps its latches + direction config. Prev 2.6.5: DO direction-config failures are LOUD now (silent pass left bits 2-7 as inputs on 7/27 -- pumps ran with software commanding OFF). Prev 2.6.4: _do_fail_streak: consecutive uldaq DO write failures counted (reset on success + close) -- feeds the server health monitor / systemd watchdog. Prev 2.6.3: IDEMPOTENT open(): close() runs first so a re-open never double-connects uldaq devices (invalid handles froze all DO/AO writes -> 400C superheat runaway on 7/24). Prev 2.6.2: E-TC uldaq API FIX: no get_temp_device in uldaq -- TC reads via get_ai_device().t_in(ch, scale, TInFlag.DEFAULT); TC types pushed into AiConfig (set_chan_type/set_chan_tc_type) at open+reopen; per-channel read try so one open circuit no longer NaNs the whole board; dead TcType NameError removed. Prev 2.6.1: LATE-HARDWARE RECOVERY: missing_hardware()/reopen_missing() -- absent-at-boot DAQs are re-discovered periodically (acq loop calls off-thread every ~10s) and picked up live: E-1608 gets DO safe-init + counter clears, E-TC gets its DINs configured. Linux/uldaq only. Prev 2.6.0  # RASPBERRY PI / LINUX PORT: full E-1608 uldaq parity -- open via product-name-filtered Ethernet discovery (boardNum = ordinal among E-1608s sorted by unique id), AI a_in (eng volts), AO a_out (volts, +/-10 clamp), DO d_bit_out (first port type, bits pre-configured OUT), CTR c_in/c_clear, DO safe-init. E-TC uldaq open prefers name-filtered ordinal (mixed inventory). close() disconnects everything, no longer references stale single-board attrs (latent AttributeError fixed). All guarded by HAVE_ULDAQ/_ul_1608 -- byte-identical behavior on Windows/mcculw. Prev 2.5.1:  # start_buzz(active_high=None) derives the channel Invert. Prev 2.5.0: DO INVERT: per-channel `invert` from DigitalOutCfg applied in set_do (active_high=None default derives physical = logical XOR invert) -- expression toggle writes AND pwm_step now honor it (both hardcoded active_high=True before, so the config polarity was dead). All DOs driven to logical OFF at open() so an inverted load isn't left energized from board power-up. Prev 2.4.0: E-TC DIGITAL INPUTS: read_etc_dins() reads DIO bits configured as inputs (mcculw ul.d_bit_in on AUXPORT / uldaq dio.d_bit_in), configured at open() from boardsetc[].digitalInputs; returns {static_var: 0/1} which server stamps into statics for a High-Level switch. Prev 2.3.0: CTR is a first-class input: counters read from board.counters[] (CounterCfg) into a dedicated CTR signal array via read_counters() (was apply_counter_rates onto AI). rate|total modes + rollover-safe total kept. Prev 2.2.0: counter 'total' mode on AI; 2.1.0: counter-sourced AI + PWM DOs
+__version__ = "2.7.0"  # 2.7.0: DAQ HEALTH + MID-RUN RECONNECT (russ 12/18 "the local ethernet network to the E-TC and E-1608 wasn't connected, those are hard do not run conditions ... restart the interfaces"): per-board read health (_note_board): HW_FAIL_N consecutive failed reads = DOWN, HW_DROP_N (uldaq) = the dead handle is disconnected and DROPPED so missing_hardware() goes true and the acq loop's ~10 s reopen_missing() rediscovers + reconnects it (DO safe-init on the way back). A dead E-TC = every included TC read raised. hw_status() lists every enabled board (open/ok/err/down_s); daq_ok() for the start hold; drop_unhealthy() for the manual Reconnect. Prev 2.6.7: pwm_pin_states(now): logical pin state (0/1) each PWM DO is driving at `now` -- computed from (period, duty), the same formula pwm_step uses, so it is correct even in sim dry-run where pwm_step is skipped. Server 2.13.37 ships it in the tick frame as dopin[] so charts/indicators can show the ACTUAL valve/heater switching instead of the duty. Prev 2.6.6: REUSE healthy uldaq handles in open(): close/reconnect cycled the E-1608 outputs through power-on state (relays blipped ON at every acq start). A handle that answers a probe read keeps its latches + direction config. Prev 2.6.5: DO direction-config failures are LOUD now (silent pass left bits 2-7 as inputs on 7/27 -- pumps ran with software commanding OFF). Prev 2.6.4: _do_fail_streak: consecutive uldaq DO write failures counted (reset on success + close) -- feeds the server health monitor / systemd watchdog. Prev 2.6.3: IDEMPOTENT open(): close() runs first so a re-open never double-connects uldaq devices (invalid handles froze all DO/AO writes -> 400C superheat runaway on 7/24). Prev 2.6.2: E-TC uldaq API FIX: no get_temp_device in uldaq -- TC reads via get_ai_device().t_in(ch, scale, TInFlag.DEFAULT); TC types pushed into AiConfig (set_chan_type/set_chan_tc_type) at open+reopen; per-channel read try so one open circuit no longer NaNs the whole board; dead TcType NameError removed. Prev 2.6.1: LATE-HARDWARE RECOVERY: missing_hardware()/reopen_missing() -- absent-at-boot DAQs are re-discovered periodically (acq loop calls off-thread every ~10s) and picked up live: E-1608 gets DO safe-init + counter clears, E-TC gets its DINs configured. Linux/uldaq only. Prev 2.6.0  # RASPBERRY PI / LINUX PORT: full E-1608 uldaq parity -- open via product-name-filtered Ethernet discovery (boardNum = ordinal among E-1608s sorted by unique id), AI a_in (eng volts), AO a_out (volts, +/-10 clamp), DO d_bit_out (first port type, bits pre-configured OUT), CTR c_in/c_clear, DO safe-init. E-TC uldaq open prefers name-filtered ordinal (mixed inventory). close() disconnects everything, no longer references stale single-board attrs (latent AttributeError fixed). All guarded by HAVE_ULDAQ/_ul_1608 -- byte-identical behavior on Windows/mcculw. Prev 2.5.1:  # start_buzz(active_high=None) derives the channel Invert. Prev 2.5.0: DO INVERT: per-channel `invert` from DigitalOutCfg applied in set_do (active_high=None default derives physical = logical XOR invert) -- expression toggle writes AND pwm_step now honor it (both hardcoded active_high=True before, so the config polarity was dead). All DOs driven to logical OFF at open() so an inverted load isn't left energized from board power-up. Prev 2.4.0: E-TC DIGITAL INPUTS: read_etc_dins() reads DIO bits configured as inputs (mcculw ul.d_bit_in on AUXPORT / uldaq dio.d_bit_in), configured at open() from boardsetc[].digitalInputs; returns {static_var: 0/1} which server stamps into statics for a High-Level switch. Prev 2.3.0: CTR is a first-class input: counters read from board.counters[] (CounterCfg) into a dedicated CTR signal array via read_counters() (was apply_counter_rates onto AI). rate|total modes + rollover-safe total kept. Prev 2.2.0: counter 'total' mode on AI; 2.1.0: counter-sourced AI + PWM DOs
 BRIDGE_VERSION = "2.0.6"  # Fixed missing imports
 
 import asyncio
+import time as _time
 from typing import List, Optional
 
 
@@ -149,6 +150,8 @@ class MCCBridge:
         self._etc_mcc_board = None
         # PWM-mode digital outputs: global DO index -> {period_s, duty}
         self._pwm = {}
+        # DAQ HEALTH (2.7.0): key 'E-1608:<bn>' / 'E-TC:<bn>' -> {fails, ok, err, since}
+        self._hw_health = {}
 
         # TC type cache - now indexed by global channel index
         self._tc_type_set_cache = {}  # global_ch -> "K"/"J"/...
@@ -445,7 +448,7 @@ class MCCBridge:
                         port = dio.get_info().get_port_types()[0]
                         if UlDigitalDir is not None:
                             dio.d_config_bit(port, bit, UlDigitalDir.INPUT)
-                        self._etc_dins.append({"static_var": sv, "lib": "uldaq", "dio": dio,
+                        self._etc_dins.append({"static_var": sv, "lib": "uldaq", "dio": dio, "board": board_cfg.boardNum,
                                                "port": port, "bit": bit, "invert": inv, "name": din.name})
                         print(f"[MCCBridge] E-TC #{board_num}: DIN '{din.name}' bit{bit} -> static.{sv} (uldaq)")
                     except Exception as e:
@@ -609,7 +612,7 @@ class MCCBridge:
                             bit = int(getattr(din, "bit", 0))
                             if UlDigitalDir is not None:
                                 dio.d_config_bit(port, bit, UlDigitalDir.INPUT)
-                            self._etc_dins.append({"static_var": sv, "lib": "uldaq", "dio": dio,
+                            self._etc_dins.append({"static_var": sv, "lib": "uldaq", "dio": dio, "board": board_cfg.boardNum,
                                                    "port": port, "bit": bit,
                                                    "invert": bool(getattr(din, "invert", False)),
                                                    "name": din.name})
@@ -742,6 +745,122 @@ class MCCBridge:
             out[ch] = 1 if ((now % per) / per) < p["duty"] else 0
         return out
 
+    # ---------------- DAQ health (2.7.0) ----------------
+    HW_FAIL_N = 10    # consecutive failed reads -> board reported DOWN (~0.4 s at 25 Hz)
+    HW_DROP_N = 50    # consecutive failed reads -> uldaq handle dropped for rediscovery (~2 s)
+
+    def _note_board(self, kind, bn, ok, err=None):
+        """Record one read result; returns the consecutive-failure count. On a
+        uldaq board past HW_DROP_N the dead handle is dropped so the periodic
+        reopen_missing() reconnects it."""
+        key = f"{kind}:{bn}"
+        h = self._hw_health.get(key)
+        if h is None:
+            h = self._hw_health[key] = {"fails": 0, "ok": True, "err": None, "since": None}
+        if ok:
+            if not h["ok"]:
+                print(f"[MCCBridge] {kind} #{bn} reads RESTORED after {h['fails']} failures")
+            h.update(fails=0, ok=True, err=None, since=None)
+            return 0
+        h["fails"] += 1
+        h["err"] = str(err) if err is not None else "read failed"
+        if h["fails"] >= self.HW_FAIL_N and h["ok"]:
+            h["ok"] = False
+            h["since"] = _time.time()
+            print(f"[MCCBridge] {kind} #{bn} DOWN: {h['fails']} consecutive failed reads ({h['err']})")
+        if h["fails"] == self.HW_DROP_N:
+            self._drop_board(kind, bn)
+        return h["fails"]
+
+    def _drop_board(self, kind, bn):
+        """Disconnect + forget a dead uldaq handle (Linux only). The board stays in
+        the configured lists, so missing_hardware() turns true and the acq loop's
+        late-hardware retry rediscovers it. mcculw (Windows) boards are static."""
+        if HAVE_MCCULW or not HAVE_ULDAQ:
+            return False
+        if kind == "E-1608" and bn in self._ul_1608:
+            h = self._ul_1608.pop(bn)
+            try:
+                h["dev"].disconnect()
+            except Exception:
+                pass
+            try:
+                h["dev"].release()
+            except Exception:
+                pass
+            self._do_fail_streak = 0   # writes to a dropped board are no longer attempted
+            print(f"[MCCBridge] E-1608 #{bn} handle DROPPED -- reconnect via rediscovery")
+            return True
+        if kind == "E-TC":
+            keep = []
+            dropped = False
+            for (b2, dev, td) in self._boards_etc_uldaq:
+                if b2 == bn:
+                    dropped = True
+                    try:
+                        dev.disconnect()
+                    except Exception:
+                        pass
+                    try:
+                        dev.release()
+                    except Exception:
+                        pass
+                else:
+                    keep.append((b2, dev, td))
+            if dropped:
+                self._boards_etc_uldaq = keep
+                # its digital inputs go with it (re-added by reopen_missing)
+                self._etc_dins = [d for d in self._etc_dins
+                                  if not (d.get("lib") == "uldaq" and d.get("board") == bn)]
+                print(f"[MCCBridge] E-TC #{bn} handle DROPPED -- reconnect via rediscovery")
+            return dropped
+        return False
+
+    def drop_unhealthy(self):
+        """Manual Reconnect: drop every handle whose reads are currently failing,
+        so the next reopen_missing() starts them fresh. Returns the dropped keys."""
+        out = []
+        for key, h in list(self._hw_health.items()):
+            if h["fails"] > 0:
+                kind, bn = key.split(":", 1)
+                if self._drop_board(kind, int(bn)):
+                    out.append(key)
+        return out
+
+    def hw_status(self):
+        """Every ENABLED configured DAQ: open (handle held), ok (open + reads good),
+        err, down_s. A board that never opened is down since boot."""
+        out = []
+        if self.cfg is None:
+            return out
+        now = _time.time()
+        open_etc = {b2 for (b2, _d, _t) in self._boards_etc_uldaq} | set(self._boards_etc_mcc or [])
+        for kind, boards in (("E-1608", self.cfg.boards1608 or []), ("E-TC", self.cfg.boardsetc or [])):
+            for b in boards:
+                if not getattr(b, "enabled", True):
+                    continue
+                bn = b.boardNum
+                if kind == "E-1608":
+                    is_open = (bn in self._ul_1608) or (HAVE_MCCULW and bn in self._boards_1608)
+                else:
+                    is_open = bn in open_etc
+                h = self._hw_health.get(f"{kind}:{bn}") or {}
+                ok = bool(is_open and h.get("ok", True))
+                since = h.get("since")
+                err = h.get("err") if is_open else (h.get("err") or "not connected (no reply to discovery)")
+                out.append({"kind": kind, "board": bn, "open": bool(is_open), "ok": ok,
+                            "err": None if ok else err,
+                            "down_s": None if ok else (round(now - since, 1) if since else None)})
+        return out
+
+    def daq_who(self):
+        """0 = all enabled DAQs healthy; else sum of 1 (an E-1608 down) + 2 (an E-TC down)."""
+        who = 0
+        for r in self.hw_status():
+            if not r["ok"]:
+                who |= (1 if r["kind"] == "E-1608" else 2)
+        return who
+
     def close(self):
         # Disconnect every uldaq device we opened (E-TC list + E-1608 map).
         for (_bn, _dev, _td) in (getattr(self, "_boards_etc_uldaq", None) or []):
@@ -782,8 +901,10 @@ class MCCBridge:
                     for ch in range(8):
                         board_values[ch] = float(h["ai"].a_in(ch, h["ai_mode"], UlRange.BIP10VOLTS,
                                                               UlAInFlag.DEFAULT if UlAInFlag else 0))
+                    self._note_board("E-1608", board_num, True)
                 except Exception as e:
-                    print(f"[MCCBridge] E-1608 #{board_num} uldaq AI read FAILED: {e}")
+                    if self._note_board("E-1608", board_num, False, e) <= 3:
+                        print(f"[MCCBridge] E-1608 #{board_num} uldaq AI read FAILED: {e}")
             elif HAVE_MCCULW:
                 try:
                     # Read all 8 channels from this board
@@ -791,12 +912,14 @@ class MCCBridge:
                         raw = ul.a_in(board_num, ch, ULRange.BIP10VOLTS)  # Raw counts
                         val = ul.to_eng_units(board_num, ULRange.BIP10VOLTS, raw)  # Convert to volts
                         board_values[ch] = val
+                    self._note_board("E-1608", board_num, True)
                     # Debug first read only
                     if not hasattr(self, '_ai_debug_done'):
                         print(f"[MCCBridge] Board #{board_num} AI read OK: {board_values[:4]}...")
                         self._ai_debug_done = True
                 except Exception as e:
-                    print(f"[MCCBridge] E-1608 #{board_num} AI read FAILED: {e}")
+                    if self._note_board("E-1608", board_num, False, e) <= 3:
+                        print(f"[MCCBridge] E-1608 #{board_num} AI read FAILED: {e}")
             else:
                 if not hasattr(self, '_mcculw_warn_done'):
                     print(f"[MCCBridge] WARNING: HAVE_MCCULW=False, returning zeros!")
@@ -873,15 +996,24 @@ class MCCBridge:
                 # Read each configured TC (types were set in AiConfig at open;
                 # per-channel try: an open circuit leaves ONLY that channel NaN)
                 configured_channels = {int(rec.ch): rec for rec in board_tcs}
+                _n_try = 0; _n_ok = 0; _last_e = None
                 for ch in range(8):
                     if ch in configured_channels and configured_channels[ch].include:
+                        _n_try += 1
                         try:
                             board_values[ch] = tdev.t_in(ch, TempScale.CELSIUS,
                                                          TInFlags.DEFAULT)
-                        except Exception:
-                            pass  # open circuit etc. -- leave nan
+                            _n_ok += 1
+                        except Exception as _e:
+                            _last_e = _e  # open circuit etc. -- leave nan
+                # board DOWN only when EVERY included TC raised (one open circuit is not a dead board)
+                if _n_try == 0 or _n_ok > 0:
+                    self._note_board("E-TC", board_num, True)
+                else:
+                    self._note_board("E-TC", board_num, False, _last_e)
             except Exception as e:
-                print(f"[MCCBridge] E-TC #{board_num} ULDAQ read failed: {e}")
+                if self._note_board("E-TC", board_num, False, e) <= 3:
+                    print(f"[MCCBridge] E-TC #{board_num} ULDAQ read failed: {e}")
             
             all_values.extend(board_values)
         
@@ -898,18 +1030,25 @@ class MCCBridge:
                             break
                 
                 # Read each configured TC
+                _n_try = 0; _n_ok = 0; _last_e = None
                 for rec in board_tcs:
                     if rec.include:
                         ch = int(rec.ch)
                         if 0 <= ch < 8:
+                            _n_try += 1
                             try:
                                 temp_val = ul.t_in(board_num, ch, MCCTempScale.CELSIUS)
                                 board_values[ch] = temp_val
-                            except Exception:
-                                # Open circuit is common, leave as nan
-                                pass
+                                _n_ok += 1
+                            except Exception as _e:
+                                _last_e = _e  # Open circuit is common, leave as nan
+                if _n_try == 0 or _n_ok > 0:
+                    self._note_board("E-TC", board_num, True)
+                else:
+                    self._note_board("E-TC", board_num, False, _last_e)
             except Exception as e:
-                print(f"[MCCBridge] E-TC #{board_num} mcculw read failed: {e}")
+                if self._note_board("E-TC", board_num, False, e) <= 3:
+                    print(f"[MCCBridge] E-TC #{board_num} mcculw read failed: {e}")
             
             all_values.extend(board_values)
         

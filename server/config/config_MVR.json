@@ -128,7 +128,7 @@
           "pwmPeriodMs": 1000.0
         },
         {
-          "name": "CondPump",
+          "name": "Demist-Recirc",
           "invert": true,
           "normallyOpen": true,
           "momentary": false,
@@ -139,7 +139,7 @@
           "pwmPeriodMs": 1000.0
         },
         {
-          "name": "DemisterDrain",
+          "name": "MistPump",
           "invert": true,
           "normallyOpen": true,
           "momentary": false,
@@ -161,7 +161,7 @@
           "pwmPeriodMs": 1000.0
         },
         {
-          "name": "CleanValves",
+          "name": "Feed-Clean",
           "invert": true,
           "normallyOpen": true,
           "momentary": false,
