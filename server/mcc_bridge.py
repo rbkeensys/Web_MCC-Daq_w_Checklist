@@ -1,5 +1,5 @@
 # server/mcc_bridge.py
-__version__ = "2.7.0"  # 2.7.0: DAQ HEALTH + MID-RUN RECONNECT (russ 12/18 "the local ethernet network to the E-TC and E-1608 wasn't connected, those are hard do not run conditions ... restart the interfaces"): per-board read health (_note_board): HW_FAIL_N consecutive failed reads = DOWN, HW_DROP_N (uldaq) = the dead handle is disconnected and DROPPED so missing_hardware() goes true and the acq loop's ~10 s reopen_missing() rediscovers + reconnects it (DO safe-init on the way back). A dead E-TC = every included TC read raised. hw_status() lists every enabled board (open/ok/err/down_s); daq_ok() for the start hold; drop_unhealthy() for the manual Reconnect. Prev 2.6.7: pwm_pin_states(now): logical pin state (0/1) each PWM DO is driving at `now` -- computed from (period, duty), the same formula pwm_step uses, so it is correct even in sim dry-run where pwm_step is skipped. Server 2.13.37 ships it in the tick frame as dopin[] so charts/indicators can show the ACTUAL valve/heater switching instead of the duty. Prev 2.6.6: REUSE healthy uldaq handles in open(): close/reconnect cycled the E-1608 outputs through power-on state (relays blipped ON at every acq start). A handle that answers a probe read keeps its latches + direction config. Prev 2.6.5: DO direction-config failures are LOUD now (silent pass left bits 2-7 as inputs on 7/27 -- pumps ran with software commanding OFF). Prev 2.6.4: _do_fail_streak: consecutive uldaq DO write failures counted (reset on success + close) -- feeds the server health monitor / systemd watchdog. Prev 2.6.3: IDEMPOTENT open(): close() runs first so a re-open never double-connects uldaq devices (invalid handles froze all DO/AO writes -> 400C superheat runaway on 7/24). Prev 2.6.2: E-TC uldaq API FIX: no get_temp_device in uldaq -- TC reads via get_ai_device().t_in(ch, scale, TInFlag.DEFAULT); TC types pushed into AiConfig (set_chan_type/set_chan_tc_type) at open+reopen; per-channel read try so one open circuit no longer NaNs the whole board; dead TcType NameError removed. Prev 2.6.1: LATE-HARDWARE RECOVERY: missing_hardware()/reopen_missing() -- absent-at-boot DAQs are re-discovered periodically (acq loop calls off-thread every ~10s) and picked up live: E-1608 gets DO safe-init + counter clears, E-TC gets its DINs configured. Linux/uldaq only. Prev 2.6.0  # RASPBERRY PI / LINUX PORT: full E-1608 uldaq parity -- open via product-name-filtered Ethernet discovery (boardNum = ordinal among E-1608s sorted by unique id), AI a_in (eng volts), AO a_out (volts, +/-10 clamp), DO d_bit_out (first port type, bits pre-configured OUT), CTR c_in/c_clear, DO safe-init. E-TC uldaq open prefers name-filtered ordinal (mixed inventory). close() disconnects everything, no longer references stale single-board attrs (latent AttributeError fixed). All guarded by HAVE_ULDAQ/_ul_1608 -- byte-identical behavior on Windows/mcculw. Prev 2.5.1:  # start_buzz(active_high=None) derives the channel Invert. Prev 2.5.0: DO INVERT: per-channel `invert` from DigitalOutCfg applied in set_do (active_high=None default derives physical = logical XOR invert) -- expression toggle writes AND pwm_step now honor it (both hardcoded active_high=True before, so the config polarity was dead). All DOs driven to logical OFF at open() so an inverted load isn't left energized from board power-up. Prev 2.4.0: E-TC DIGITAL INPUTS: read_etc_dins() reads DIO bits configured as inputs (mcculw ul.d_bit_in on AUXPORT / uldaq dio.d_bit_in), configured at open() from boardsetc[].digitalInputs; returns {static_var: 0/1} which server stamps into statics for a High-Level switch. Prev 2.3.0: CTR is a first-class input: counters read from board.counters[] (CounterCfg) into a dedicated CTR signal array via read_counters() (was apply_counter_rates onto AI). rate|total modes + rollover-safe total kept. Prev 2.2.0: counter 'total' mode on AI; 2.1.0: counter-sourced AI + PWM DOs
+__version__ = "2.8.0"  # 2.8.0: do_gen (russ 12/22): bumped after every DO safe-init (open, late reopen) and, at most 1/s, when a board whose DO write failed answers again -- the server then re-sends every commanded output instead of trusting its on-change cache (an output that should be ON stayed OFF after a reconnect). Prev 2.7.0: DAQ HEALTH + MID-RUN RECONNECT (russ 12/18 "the local ethernet network to the E-TC and E-1608 wasn't connected, those are hard do not run conditions ... restart the interfaces"): per-board read health (_note_board): HW_FAIL_N consecutive failed reads = DOWN, HW_DROP_N (uldaq) = the dead handle is disconnected and DROPPED so missing_hardware() goes true and the acq loop's ~10 s reopen_missing() rediscovers + reconnects it (DO safe-init on the way back). A dead E-TC = every included TC read raised. hw_status() lists every enabled board (open/ok/err/down_s); daq_ok() for the start hold; drop_unhealthy() for the manual Reconnect. Prev 2.6.7: pwm_pin_states(now): logical pin state (0/1) each PWM DO is driving at `now` -- computed from (period, duty), the same formula pwm_step uses, so it is correct even in sim dry-run where pwm_step is skipped. Server 2.13.37 ships it in the tick frame as dopin[] so charts/indicators can show the ACTUAL valve/heater switching instead of the duty. Prev 2.6.6: REUSE healthy uldaq handles in open(): close/reconnect cycled the E-1608 outputs through power-on state (relays blipped ON at every acq start). A handle that answers a probe read keeps its latches + direction config. Prev 2.6.5: DO direction-config failures are LOUD now (silent pass left bits 2-7 as inputs on 7/27 -- pumps ran with software commanding OFF). Prev 2.6.4: _do_fail_streak: consecutive uldaq DO write failures counted (reset on success + close) -- feeds the server health monitor / systemd watchdog. Prev 2.6.3: IDEMPOTENT open(): close() runs first so a re-open never double-connects uldaq devices (invalid handles froze all DO/AO writes -> 400C superheat runaway on 7/24). Prev 2.6.2: E-TC uldaq API FIX: no get_temp_device in uldaq -- TC reads via get_ai_device().t_in(ch, scale, TInFlag.DEFAULT); TC types pushed into AiConfig (set_chan_type/set_chan_tc_type) at open+reopen; per-channel read try so one open circuit no longer NaNs the whole board; dead TcType NameError removed. Prev 2.6.1: LATE-HARDWARE RECOVERY: missing_hardware()/reopen_missing() -- absent-at-boot DAQs are re-discovered periodically (acq loop calls off-thread every ~10s) and picked up live: E-1608 gets DO safe-init + counter clears, E-TC gets its DINs configured. Linux/uldaq only. Prev 2.6.0  # RASPBERRY PI / LINUX PORT: full E-1608 uldaq parity -- open via product-name-filtered Ethernet discovery (boardNum = ordinal among E-1608s sorted by unique id), AI a_in (eng volts), AO a_out (volts, +/-10 clamp), DO d_bit_out (first port type, bits pre-configured OUT), CTR c_in/c_clear, DO safe-init. E-TC uldaq open prefers name-filtered ordinal (mixed inventory). close() disconnects everything, no longer references stale single-board attrs (latent AttributeError fixed). All guarded by HAVE_ULDAQ/_ul_1608 -- byte-identical behavior on Windows/mcculw. Prev 2.5.1:  # start_buzz(active_high=None) derives the channel Invert. Prev 2.5.0: DO INVERT: per-channel `invert` from DigitalOutCfg applied in set_do (active_high=None default derives physical = logical XOR invert) -- expression toggle writes AND pwm_step now honor it (both hardcoded active_high=True before, so the config polarity was dead). All DOs driven to logical OFF at open() so an inverted load isn't left energized from board power-up. Prev 2.4.0: E-TC DIGITAL INPUTS: read_etc_dins() reads DIO bits configured as inputs (mcculw ul.d_bit_in on AUXPORT / uldaq dio.d_bit_in), configured at open() from boardsetc[].digitalInputs; returns {static_var: 0/1} which server stamps into statics for a High-Level switch. Prev 2.3.0: CTR is a first-class input: counters read from board.counters[] (CounterCfg) into a dedicated CTR signal array via read_counters() (was apply_counter_rates onto AI). rate|total modes + rollover-safe total kept. Prev 2.2.0: counter 'total' mode on AI; 2.1.0: counter-sourced AI + PWM DOs
 BRIDGE_VERSION = "2.0.6"  # Fixed missing imports
 
 import asyncio
@@ -152,6 +152,11 @@ class MCCBridge:
         self._pwm = {}
         # DAQ HEALTH (2.7.0): key 'E-1608:<bn>' / 'E-TC:<bn>' -> {fails, ok, err, since}
         self._hw_health = {}
+        # OUTPUT RE-SEND (2.8.0): the server compares do_gen with the value it last
+        # saw and forgets its on-change DO cache when it moved.
+        self.do_gen = 0
+        self._do_resend = set()       # boards with a failed DO write since the last good read
+        self._do_resend_t = 0.0
 
         # TC type cache - now indexed by global channel index
         self._tc_type_set_cache = {}  # global_ch -> "K"/"J"/...
@@ -350,6 +355,7 @@ class MCCBridge:
         # inverted channel's off = physical 1, and the pins power up 0 -- without this
         # an inverted load would sit energized from board power-up until the first write.
         if HAVE_MCCULW or self._ul_1608:
+            self.do_gen += 1   # same thread as the acq loop's writes: re-sent on the next tick
             for _i in range(len(self._do_bits)):
                 try:
                     self.set_do(_i, False)
@@ -567,6 +573,7 @@ class MCCBridge:
                             self.set_do(_i, False)
                     except Exception:
                         pass
+                    self.do_gen += 1   # AFTER the safe-init: the server re-sends its commands
                     # counter clears for this board
                     for c in (self._counters or []):
                         if c["board"] == bn:
@@ -761,6 +768,10 @@ class MCCBridge:
             if not h["ok"]:
                 print(f"[MCCBridge] {kind} #{bn} reads RESTORED after {h['fails']} failures")
             h.update(fails=0, ok=True, err=None, since=None)
+            if kind == "E-1608" and bn in self._do_resend and (_time.time() - self._do_resend_t) >= 1.0:
+                self._do_resend.discard(bn)
+                self._do_resend_t = _time.time()
+                self.do_gen += 1
             return 0
         h["fails"] += 1
         h["err"] = str(err) if err is not None else "read failed"
@@ -1100,6 +1111,7 @@ class MCCBridge:
                 # health monitor stops petting systemd past _do_fail_streak ~500 and
                 # the restart rebuilds the handles (open() is idempotent since 2.6.3).
                 self._do_fail_streak = getattr(self, "_do_fail_streak", 0) + 1
+                self._do_resend.add(board_num)
                 print(f"[MCCBridge] DO{index} (uldaq board #{board_num}, ch{channel}) write failed: {e}")
         elif HAVE_MCCULW:
             try:
