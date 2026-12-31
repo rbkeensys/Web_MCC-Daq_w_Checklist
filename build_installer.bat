@@ -33,15 +33,21 @@ if not exist "installer.spec" (
     exit /b 1
 )
 
+REM 12/31: run PyInstaller as a MODULE through the venv's python.exe, never the
+REM pyinstaller.exe shim -- pip console-script shims hard-code the python path
+REM at install time, and moving the project (Desktop -> OneDrive\Desktop) left
+REM every shim pointing at the old folder ("Fatal error in launcher").
+set "PY=python"
+if exist "%~dp0.venv\Scripts\python.exe" set "PY=%~dp0.venv\Scripts\python.exe"
 echo Checking for PyInstaller...
-where pyinstaller >nul 2>&1
+"%PY%" -m PyInstaller --version >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo WARNING: pyinstaller command not found in PATH
-    echo If build fails, install with: pip install pyinstaller pywin32 winshell
+    echo ERROR: PyInstaller is not importable by "%PY%"
+    echo Install with: "%PY%" -m pip install pyinstaller pywin32 winshell
     echo.
-    echo Continuing anyway...
-    timeout /t 2 >nul
+    pause
+    exit /b 1
 )
 echo.
 
@@ -55,7 +61,7 @@ echo.
 echo [Step 2/5] Building main application...
 echo            This may take 3-5 minutes...
 echo.
-pyinstaller MCC_DAQ.spec
+"%PY%" -m PyInstaller MCC_DAQ.spec
 if errorlevel 1 (
     echo ERROR: Application build failed!
     pause
@@ -131,7 +137,7 @@ echo.
 echo            Building installer executable...
 echo            This may take 2-3 minutes...
 echo.
-pyinstaller installer.spec
+"%PY%" -m PyInstaller installer.spec
 if errorlevel 1 (
     echo ERROR: Installer build failed!
     pause
