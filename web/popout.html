@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>Widget</title>
   <link rel="stylesheet" href="/styles.css">
+  <!-- popout.html v1.1.0 (russ 12/31): checklist popout keeps its toolbar fixed, only the rows scroll -->
   <style>
     /* Popout window is JUST the widget — no toolbar, no sidebar, no page tabs.
        The popout body becomes a single positioning context that holds one
@@ -52,7 +53,21 @@
       height: auto !important;
       max-height: none !important;
       flex: 1 !important;
+      min-height: 0 !important;
     }
+    /* v1.1.0 (russ 12/31 'the controls line at the top scrolls away, can it stay on top as the
+       rest scrolls?'): the panel was as tall as the whole table, so it overflowed the window and
+       scrolling to the active row scrolled the dock itself -- toolbar and all. Size the panel to
+       the window so the table wrap is the only thing that scrolls. */
+    body.cl-popout #clDock .cl-panel {
+      display: flex !important;            /* the panel is shown as display:block, which let the */
+      flex-direction: column !important;   /* table wrap grow to the full table height          */
+      flex: 1 1 0 !important;
+      min-height: 0 !important;
+    }
+    body.cl-popout #clDock .cl-drag-handle,
+    body.cl-popout #clDock .cl-toolbar,
+    body.cl-popout #clDock .cl-hint { flex-shrink: 0; }
   </style>
 </head>
 <body>

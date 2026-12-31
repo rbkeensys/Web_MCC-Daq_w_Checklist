@@ -5,7 +5,7 @@
 
 'use strict';
 
-window.CHECKLIST_VERSION = '1.20.1';  // 2026-08-27: FIX popout follower losing the host's row (russ: 'I'm on 10, he's on 45'): (1) HOST CURSOR KEEPALIVE -- host re-pushes the snapshot whenever its active row changes (1.5s throttle; server rebroadcasts 'set', every follower incl. popouts self-heals; Go-To jumps carried no check events so followers could never track them), (2) popout/reconnect host-sync re-adopts SILENTLY when the hosted checklist is the same file already loaded (the 'Follow it?' confirm was noise and declining it stranded the popout). Prev 1.20.0: 2026-08-27: SHARED CHECKLIST LIBRARY -- loading a .txt locally auto-publishes it to the server (PUT /api/checklists/{name}); new "🌐 Shared" toolbar button lists the server library and loads one with a click, so no computer ever needs the file hand-copied. Pairs with server 2.13.30. Prev 1.19.0: 2026-06-12: Host checkbox -- share this checklist with every connected computer (server-arbitrated claim/relinquish with popups on both sides, timeout denies, disconnect auto-releases; late joiners adopt on dock open; host re-pushes on file load/snapshot restore). Prev: Multi-computer checklist mirroring -- clApplyRemoteCheck/clApplyRemoteUncheck let relayed events from other machines check/uncheck items and move the cursor here, idempotently and without re-emitting. Prev: Unchecks now also POST /api/check_events/uncheck so the server relays them to other computers and trims the log accumulator. Prev: Check/uncheck/restore/clear relay through window.broadcastCheckEvent (BroadcastChannel in app.js) so popped-out charts get checkmarks from the main-page checklist and a popped-out checklist reaches main-page charts.
+window.CHECKLIST_VERSION = '1.21.0';  // 2026-12-31 (russ: 'on the popout version of the checklist I need the maximum text size to be larger' + 'the controls line at the top scrolls away'): A+ now goes to 500% (was 200%), in 25% steps above 200%; the popout's toolbar stays put and only the rows scroll (popout.html). 1.20.1: 2026-08-27: FIX popout follower losing the host's row (russ: 'I'm on 10, he's on 45'): (1) HOST CURSOR KEEPALIVE -- host re-pushes the snapshot whenever its active row changes (1.5s throttle; server rebroadcasts 'set', every follower incl. popouts self-heals; Go-To jumps carried no check events so followers could never track them), (2) popout/reconnect host-sync re-adopts SILENTLY when the hosted checklist is the same file already loaded (the 'Follow it?' confirm was noise and declining it stranded the popout). Prev 1.20.0: 2026-08-27: SHARED CHECKLIST LIBRARY -- loading a .txt locally auto-publishes it to the server (PUT /api/checklists/{name}); new "🌐 Shared" toolbar button lists the server library and loads one with a click, so no computer ever needs the file hand-copied. Pairs with server 2.13.30. Prev 1.19.0: 2026-06-12: Host checkbox -- share this checklist with every connected computer (server-arbitrated claim/relinquish with popups on both sides, timeout denies, disconnect auto-releases; late joiners adopt on dock open; host re-pushes on file load/snapshot restore). Prev: Multi-computer checklist mirroring -- clApplyRemoteCheck/clApplyRemoteUncheck let relayed events from other machines check/uncheck items and move the cursor here, idempotently and without re-emitting. Prev: Unchecks now also POST /api/check_events/uncheck so the server relays them to other computers and trims the log accumulator. Prev: Check/uncheck/restore/clear relay through window.broadcastCheckEvent (BroadcastChannel in app.js) so popped-out charts get checkmarks from the main-page checklist and a popped-out checklist reaches main-page charts.
 
 window.checklistItems     = [];
 window.checklistActiveRow = 0;
@@ -1004,7 +1004,7 @@ function clSetRows() {
    it doesn't collide with anything else the app might want to remember. */
 const CL_FONT_SCALE_KEY = 'mcc.checklist.fontScale';
 const CL_FONT_SCALE_MIN  = 0.7;
-const CL_FONT_SCALE_MAX  = 2.0;
+const CL_FONT_SCALE_MAX  = 5.0;   // 2.0 -> 5.0 (russ 12/31: popout text not large enough)
 const CL_FONT_SCALE_STEP = 0.1;
 window.clFontScale = 1.0;
 
@@ -1039,6 +1039,9 @@ function clAnnounceFontScale() {
 }
 
 function clNudgeFont(delta) {
+  // above 200% step 25% at a time (0.1 steps take forever up there) -- 1.21.0
+  const up = delta > 0;
+  if (up ? window.clFontScale >= 2.0 - 1e-9 : window.clFontScale > 2.0 + 1e-9) delta = up ? 0.25 : -0.25;
   const next = Math.max(CL_FONT_SCALE_MIN,
                         Math.min(CL_FONT_SCALE_MAX,
                                  Math.round((window.clFontScale + delta) * 100) / 100));
